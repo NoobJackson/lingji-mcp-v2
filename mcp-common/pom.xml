@@ -5,11 +5,6 @@
                              https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <!--
-    占位 POM：仅用于让根工程的 `mvn validate` 通过并让 mcp-common 进入 reactor。
-    Task 2 会完整重写本文件（依赖：spring-boot-starter-web、validation、
-    spring-ai-starter-mcp-server-webmvc、lombok、spring-boot-starter-test）。
-  -->
   <parent>
     <groupId>com.lingji.mcp</groupId>
     <artifactId>lingji-mcp-v2</artifactId>
@@ -19,5 +14,39 @@
 
   <artifactId>mcp-common</artifactId>
   <name>mcp-common</name>
-  <description>灵畿平台 MCP 共享库（占位，Task 2 实现）</description>
+  <description>灵畿平台 MCP 共享库（context/auth/response/exception）</description>
+
+  <dependencies>
+    <!-- servlet-api + jackson + spring-web -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- Bean Validation -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- Spring AI MCP Server (WebMVC transport) -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+    </dependency>
+
+    <!-- Lombok -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <scope>provided</scope>
+    </dependency>
+
+    <!-- Test -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
 </project>
