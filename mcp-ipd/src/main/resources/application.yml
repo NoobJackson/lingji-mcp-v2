@@ -10,6 +10,11 @@ spring:
         name: mcp-ipd
         version: 2.0.0
 
+mcp:
+  ipd:
+    service:
+      base-url: ${IPD_SERVICE_URL:http://localhost:8080}
+
 logging:
   level:
     com.lingji.mcp: DEBUG

@@ -1,6 +1,6 @@
 package com.lingji.mcp.ipd.tool.payload;
 
-import com.lingji.mcp.ipd.tool.IpdProjectTool;
+import com.lingji.mcp.ipd.tool.IpdWorkItemTool;
 import com.lingji.mcp.ipd.tool.payload.dashboard.WorkHourCreatePayload;
 import com.lingji.mcp.ipd.tool.payload.member.MemberAddPayload;
 import com.lingji.mcp.ipd.tool.payload.member.MemberEntry;
@@ -10,6 +10,7 @@ import com.lingji.mcp.ipd.tool.payload.project.ProjectIdPayload;
 import com.lingji.mcp.ipd.tool.payload.project.ProjectQueryPayload;
 import com.lingji.mcp.ipd.tool.payload.workitem.WorkItemCreatePayload;
 import com.lingji.mcp.ipd.tool.payload.workitem.WorkItemDeletePayload;
+import com.lingji.mcp.ipd.tool.payload.workitem.WorkItemQueryPayload;
 import com.lingji.mcp.ipd.tool.payload.workitem.WorkItemType;
 import com.lingji.mcp.common.exception.McpBusinessException;
 import jakarta.validation.ConstraintViolation;
@@ -119,9 +120,11 @@ class PayloadValidationTest {
 
     @Test
     void shouldThrowPlaceholderBusinessException() {
-        var tool = new IpdProjectTool();
-        assertThatThrownBy(() -> tool.listProjects(new ProjectQueryPayload(null, null, null)))
+        // WorkItem 工具仍是 501 占位实现
+        var tool = new IpdWorkItemTool();
+        assertThatThrownBy(() -> tool.listWorkItems(new WorkItemQueryPayload(
+                "proj-1", null, null, null, null, null, null)))
                 .isInstanceOf(McpBusinessException.class)
-                .hasMessageContaining("listProjects 功能开发中");
+                .hasMessageContaining("listWorkItems 功能开发中");
     }
 }

@@ -1,6 +1,8 @@
 package com.lingji.mcp.ipd.tool;
 
 import com.lingji.mcp.ipd.config.ToolCallbackProviderConfig;
+import com.lingji.mcp.ipd.service.IpdMemberService;
+import com.lingji.mcp.ipd.service.IpdProjectService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
@@ -11,6 +13,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /**
  * 验证 22 个 @Tool 方法全部注册且可生成 JSON Schema。
@@ -19,10 +22,10 @@ class ToolRegistrationTest {
 
     private static ToolCallbackProvider provider() {
         return new ToolCallbackProviderConfig().ipdToolCallbackProvider(
-                new IpdProjectTool(),
+                new IpdProjectTool(mock(IpdProjectService.class)),
                 new IpdWorkItemTool(),
                 new IpdPlanTool(),
-                new IpdMemberTool(),
+                new IpdMemberTool(mock(IpdMemberService.class)),
                 new IpdDashboardTool());
     }
 
@@ -50,8 +53,9 @@ class ToolRegistrationTest {
 
     @Test
     void shouldInvokePlaceholderAndThrowBusinessError() {
+        // WorkItem 工具仍是 501 占位实现
         ToolCallback callback = Arrays.stream(provider().getToolCallbacks())
-                .filter(c -> c.getToolDefinition().name().equals("listProjects"))
+                .filter(c -> c.getToolDefinition().name().equals("listWorkItems"))
                 .findFirst()
                 .orElseThrow();
         assertThatThrownBy(() -> callback.call("{}"))
