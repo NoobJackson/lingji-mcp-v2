@@ -29,6 +29,12 @@
       <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
     </dependency>
 
+    <!-- Bean Validation (payload @Valid/@NotNull/@NotBlank/@NotEmpty) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
     <!-- Internal: shared context/auth/response/exception -->
     <dependency>
       <groupId>com.lingji.mcp</groupId>
