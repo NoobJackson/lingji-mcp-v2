@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!--
+    占位 POM：仅用于让根工程的 `mvn validate` 通过并让 mcp-common 进入 reactor。
+    Task 2 会完整重写本文件（依赖：spring-boot-starter-web、validation、
+    spring-ai-starter-mcp-server-webmvc、lombok、spring-boot-starter-test）。
+  -->
+  <parent>
+    <groupId>com.lingji.mcp</groupId>
+    <artifactId>lingji-mcp-v2</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>mcp-common</artifactId>
+  <name>mcp-common</name>
+  <description>灵畿平台 MCP 共享库（占位，Task 2 实现）</description>
+</project>
