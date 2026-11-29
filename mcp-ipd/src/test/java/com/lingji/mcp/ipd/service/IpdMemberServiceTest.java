@@ -58,25 +58,25 @@ class IpdMemberServiceTest {
 
     @Test
     void shouldListProjectMembersByProjectId() {
-        when(client.get(anyString(), any())).thenReturn(Map.of("users", List.of()));
+        when(client.codeartsGet(anyString(), any())).thenReturn(Map.of("users", List.of()));
 
         var result = withRequestContext(() ->
                 service.listProjectMembers(new ProjectIdPayload("proj-1")));
 
         assertThat(result.code()).isEqualTo(0);
-        verify(client).get(eq("/projectAPI/queryProjectUsers?projectId=proj-1"), any());
+        verify(client).codeartsGet(eq("/projectAPI/queryProjectUsers?projectId=proj-1"), any());
     }
 
     @Test
     void shouldPostCamelCaseBodyWhenAddMembers() {
-        when(client.post(anyString(), any(), any())).thenReturn(Map.of());
+        when(client.customPost(anyString(), any(), any())).thenReturn(Map.of());
 
         withRequestContext(() -> service.addProjectMembers(
                 new MemberAddPayload("proj-1", List.of(new MemberEntry("u-1", "member")))));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
-        verify(client).post(eq("/addMember"), body.capture(), any());
+        verify(client).customPost(eq("/addMember"), body.capture(), any());
         assertThat(body.getValue())
                 .containsEntry("projectId", "proj-1")
                 .containsKey("members");
@@ -84,26 +84,26 @@ class IpdMemberServiceTest {
 
     @Test
     void shouldRemoveAndUpdateMembersViaDedicatedPaths() {
-        when(client.post(anyString(), any(), any())).thenReturn(Map.of());
+        when(client.customPost(anyString(), any(), any())).thenReturn(Map.of());
 
         withRequestContext(() -> service.removeProjectMembers(
                 new com.lingji.mcp.ipd.tool.payload.member.MemberRemovePayload("proj-1", List.of("u-1"))));
-        verify(client).post(eq("/deleteMember"), any(), any());
+        verify(client).customPost(eq("/deleteMember"), any(), any());
 
         withRequestContext(() -> service.updateProjectMembers(
                 new com.lingji.mcp.ipd.tool.payload.member.MemberUpdatePayload(
                         "proj-1", List.of(new MemberEntry("u-1", "owner")))));
-        verify(client).post(eq("/updateMember"), any(), any());
+        verify(client).customPost(eq("/updateMember"), any(), any());
     }
 
     @Test
     void shouldQueryOrgStructureWithPost() {
-        when(client.post(anyString(), any(), any())).thenReturn(Map.of("groups", List.of()));
+        when(client.customPost(anyString(), any(), any())).thenReturn(Map.of("groups", List.of()));
 
         var result = withRequestContext(service::getOrgStructure);
 
         assertThat(result.code()).isEqualTo(0);
-        verify(client).post(eq("/getGroup"), eq(Map.of()), any());
+        verify(client).customPost(eq("/getGroup"), eq(Map.of()), any());
     }
 
     @Test

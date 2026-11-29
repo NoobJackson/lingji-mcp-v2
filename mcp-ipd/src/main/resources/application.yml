@@ -9,11 +9,18 @@ spring:
       server:
         name: mcp-ipd
         version: 2.0.0
+        protocol: stateless
+        streamable-http:
+          mcp-endpoint: /mcp
 
-mcp:
-  ipd:
-    service:
-      base-url: ${IPD_SERVICE_URL:http://localhost:8080}
+# 下游 Access Service 地址（测试环境，K8s 集群内直连或 SDP 代理 IP）
+access:
+  custom:
+    base-url: http://custom-access-service-tg:11086
+  codearts:
+    base-url: http://codearts-access-service-tg:11056
+  codebuild:
+    base-url: http://codebuild-access-service-tg:11059
 
 logging:
   level:

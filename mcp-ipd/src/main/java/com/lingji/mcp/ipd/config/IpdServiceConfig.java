@@ -6,20 +6,34 @@ import org.springframework.context.annotation.Configuration;
 /**
  * IPD 下游 Access Service 地址配置。
  *
- * <p>可通过环境变量 {@code IPD_SERVICE_URL} 覆盖。</p>
+ * <p>老工程 IPD 操作分散在 custom / codearts / codebuild 三个 Access Service，
+ * 新工程保持同样的拆分。测试环境通过 K8s Service 名访问。</p>
  */
 @Configuration
-@ConfigurationProperties(prefix = "mcp.ipd.service")
+@ConfigurationProperties(prefix = "access")
 public class IpdServiceConfig {
 
-    /** 下游 Access Service 基础地址 */
-    private String baseUrl = "http://localhost:8080";
+    /** custom-access-service（项目 CRUD、成员 CRUD、组织架构） */
+    private ServiceEndpoint custom = new ServiceEndpoint();
+    /** codearts-access-service（项目详情、状态列表、成员查询） */
+    private ServiceEndpoint codearts = new ServiceEndpoint();
+    /** codebuild-access-service（项目列表） */
+    private ServiceEndpoint codebuild = new ServiceEndpoint();
 
-    public String getBaseUrl() {
-        return baseUrl;
-    }
+    public String getCustomBaseUrl() { return custom.getBaseUrl(); }
+    public String getCodeartsBaseUrl() { return codearts.getBaseUrl(); }
+    public String getCodebuildBaseUrl() { return codebuild.getBaseUrl(); }
 
-    public void setBaseUrl(String baseUrl) {
-        this.baseUrl = baseUrl;
+    public ServiceEndpoint getCustom() { return custom; }
+    public ServiceEndpoint getCodearts() { return codearts; }
+    public ServiceEndpoint getCodebuild() { return codebuild; }
+    public void setCustom(ServiceEndpoint custom) { this.custom = custom; }
+    public void setCodearts(ServiceEndpoint codearts) { this.codearts = codearts; }
+    public void setCodebuild(ServiceEndpoint codebuild) { this.codebuild = codebuild; }
+
+    public static class ServiceEndpoint {
+        private String baseUrl = "http://localhost:8080";
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
     }
 }

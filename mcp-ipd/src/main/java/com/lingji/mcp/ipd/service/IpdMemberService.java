@@ -37,49 +37,49 @@ public class IpdMemberService {
         McpRequestContext ctx = currentContext();
 
         String path = "/projectAPI/queryProjectUsers?projectId=" + urlEncode(payload.projectId());
-        return UnifiedMcpResponse.success(client.get(path, ctx));
+        return UnifiedMcpResponse.success(client.codeartsGet(path, ctx));
     }
 
     /**
-     * 添加项目成员：POST /addMember。
+     * 添加项目成员：POST /addMember → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> addProjectMembers(MemberAddPayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.post("/addMember", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/addMember", body, ctx));
     }
 
     /**
-     * 移除项目成员：POST /deleteMember。
+     * 移除项目成员：POST /deleteMember → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> removeProjectMembers(MemberRemovePayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.post("/deleteMember", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/deleteMember", body, ctx));
     }
 
     /**
-     * 更新项目成员角色：POST /updateMember。
+     * 更新项目成员角色：POST /updateMember → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> updateProjectMembers(MemberUpdatePayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.post("/updateMember", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/updateMember", body, ctx));
     }
 
     /**
-     * 查询组织架构：POST /getGroup。
+     * 查询组织架构：POST /getGroup → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> getOrgStructure() {
         McpRequestContext ctx = currentContext();
 
-        return UnifiedMcpResponse.success(client.post("/getGroup", new HashMap<>(), ctx));
+        return UnifiedMcpResponse.success(client.customPost("/getGroup", new HashMap<>(), ctx));
     }
 
     private static McpRequestContext currentContext() {

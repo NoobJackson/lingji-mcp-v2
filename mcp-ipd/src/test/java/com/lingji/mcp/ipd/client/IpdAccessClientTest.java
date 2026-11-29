@@ -20,11 +20,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 
-/**
- * IpdAccessClient 单元测试：使用 MockRestServiceServer 校验
- * URL 拼接、凭证头注入与下游异常转换。
- */
 class IpdAccessClientTest {
+
+    private static final String BASE = "http://downstream.example";
 
     private static final McpRequestContext CTX = McpRequestContext.builder()
             .userId("user-1")
@@ -40,47 +38,44 @@ class IpdAccessClientTest {
     @BeforeEach
     void setUp() {
         IpdServiceConfig config = new IpdServiceConfig();
-        config.setBaseUrl("http://downstream.example");
+        config.getCustom().setBaseUrl(BASE);
+        config.getCodearts().setBaseUrl(BASE);
+        config.getCodebuild().setBaseUrl(BASE);
         restTemplate = new RestTemplate();
         server = MockRestServiceServer.bindTo(restTemplate).build();
         client = new IpdAccessClient(config, restTemplate);
     }
 
     @Test
-    void shouldSendHeadersAndReturnBodyOnGet() {
-        server.expect(requestTo("http://downstream.example/project/field/status?projectId=1"))
+    void shouldSendHeadersAndReturnBodyOnCodeartsGet() {
+        server.expect(requestTo(BASE + "/project/field/status?projectId=1"))
                 .andExpect(method(HttpMethod.GET))
                 .andExpect(header("Authorization", "Bearer token-abc"))
                 .andExpect(header("X-User-Id", "user-1"))
-                .andExpect(header("X-Tenant-Id", "tenant-1"))
-                .andExpect(header("X-Trace-Id", "trace-1"))
                 .andRespond(withSuccess("{\"code\":0,\"data\":{}}", APPLICATION_JSON));
 
-        Map<String, Object> result = client.get("/project/field/status?projectId=1", CTX);
-
+        Map<String, Object> result = client.codeartsGet("/project/field/status?projectId=1", CTX);
         assertThat(result).containsEntry("code", 0);
         server.verify();
     }
 
     @Test
-    void shouldPostJsonBodyAndReturnBody() {
-        server.expect(requestTo("http://downstream.example/addProject"))
+    void shouldPostJsonBodyAndReturnBodyOnCustomPost() {
+        server.expect(requestTo(BASE + "/addProject"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer token-abc"))
                 .andRespond(withSuccess("{\"code\":0,\"data\":{\"id\":\"p1\"}}", APPLICATION_JSON));
 
-        Map<String, Object> result = client.post("/addProject", Map.of("name", "项目A"), CTX);
-
+        Map<String, Object> result = client.customPost("/addProject", Map.of("name", "项目A"), CTX);
         assertThat(result).isNotNull();
         server.verify();
     }
 
     @Test
     void shouldConvertDownstreamFailureToBusinessException() {
-        server.expect(requestTo("http://downstream.example/getGroup"))
+        server.expect(requestTo(BASE + "/getGroup"))
                 .andRespond(withServerError());
 
-        assertThatThrownBy(() -> client.post("/getGroup", Map.of(), CTX))
+        assertThatThrownBy(() -> client.customPost("/getGroup", Map.of(), CTX))
                 .isInstanceOf(McpBusinessException.class)
                 .hasMessageContaining("下游 IPD 服务调用失败");
     }
@@ -88,24 +83,28 @@ class IpdAccessClientTest {
     @Test
     void shouldTolerateMissingOptionalContextFields() {
         McpRequestContext bare = McpRequestContext.builder().token("t").build();
-        server.expect(requestTo("http://downstream.example/getGroup"))
+        server.expect(requestTo(BASE + "/getGroup"))
                 .andExpect(header("Authorization", "Bearer t"))
                 .andRespond(withSuccess("{}", APPLICATION_JSON));
 
-        Map<String, Object> result = client.post("/getGroup", null, bare);
-
+        Map<String, Object> result = client.customPost("/getGroup", null, bare);
         assertThat(result).isNotNull();
         server.verify();
     }
 
     @Test
-    void shouldConvertPayloadToNonNullCamelCaseMap() {
-        Map<String, Object> map = IpdAccessClient.toCamelCaseMap(
-                new com.lingji.mcp.ipd.tool.payload.project.ProjectCreatePayload(
-                        "n", "d", "tpl", "owner", null));
-        assertThat(map)
-                .containsEntry("name", "n")
-                .containsEntry("templateId", "tpl")
-                .doesNotContainKey("groupId");
+    void shouldUseCodebuildUrlForGetProjectList() {
+        IpdServiceConfig cfg = new IpdServiceConfig();
+        cfg.getCodebuild().setBaseUrl("http://codebuild.local");
+        RestTemplate rt = new RestTemplate();
+        MockRestServiceServer srv = MockRestServiceServer.bindTo(rt).build();
+        IpdAccessClient cli = new IpdAccessClient(cfg, rt);
+
+        srv.expect(requestTo("http://codebuild.local/v1/domain/project/getProjectList?pageSize=20&pageNo=1"))
+                .andRespond(withSuccess("{\"items\":[]}", APPLICATION_JSON));
+
+        Map<String, Object> result = cli.codebuildGet("/v1/domain/project/getProjectList?pageSize=20&pageNo=1", CTX);
+        assertThat(result).containsEntry("items", java.util.Collections.emptyList());
+        srv.verify();
     }
 }

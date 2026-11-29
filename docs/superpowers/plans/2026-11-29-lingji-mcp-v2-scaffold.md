@@ -1,10 +1,10 @@
-# lingji-mcp-v2 工程脚手架与 mcp-agent 实现计划
+# lingji-mcp-v2 工程脚手架与 mcp-ipd 实现计划
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 搭建 lingji-mcp-v2 多模块 Maven 工程骨架，实现 mcp-common 极简共享库和 mcp-agent 样板服务（9 个工具），建立 CI 校验骨架。
+**Goal:** 搭建 lingji-mcp-v2 多模块 Maven 工程骨架，实现 mcp-common 极简共享库和 mcp-ipd 样板服务（22 个工具），建立 CI 校验骨架。
 
-**Architecture:** 多模块 Maven 项目（Java 17, Spring Boot 3.5, Spring AI MCP 1.1），按业务域拆分为 6 个独立可部署的 Spring Boot 服务，共享一个极简 mcp-common 库。认证通过入站 Filter 从 HTTP Header 提取，写入 Reactor Context，不出现在工具签名中。
+**Architecture:** 多模块 Maven 项目（Java 17, Spring Boot 3.5, Spring AI MCP 1.1），按业务域拆分独立 Spring Boot 服务。mcp-ipd 为第一个实现的服务（端口 8082），从老工程 40+ 个工具合并精简到 22 个。认证通过入站 Filter 从 HTTP Header 提取，不出现在工具签名中。
 
 **Tech Stack:** Java 17, Spring Boot 3.5.16, Spring AI MCP Server WebMVC 1.1.3, Spring Cloud Alibaba 2025.0.0.0, Maven 3.9+, Lombok, JUnit 5
 
@@ -18,79 +18,35 @@
 - `ctx`（McpRequestContext）不出现在任何 @Tool 方法签名中
 - `additionalProperties: false`，所有约束在 inputSchema 中完整声明
 - `@Valid` + Bean Validation 覆盖关键字段，失败返回可操作的中文错误消息
-- mcp-common 极简：仅依赖 servlet-api + reactor-core + jackson（去掉 web/webflux/actuator）
+- mcp-common 极简：仅依赖 servlet-api + reactor-core + jackson（去掉 webflux/actuator）
 - Skill 文件放仓库顶层 `skills/` 目录，不进 classpath
 
 ## Review Focus
 
-1. **空 Token 请求**: 请求缺少 Authorization header → 应返回 401 而非 NPE 或静默通过
-2. **无效枚举值**: 工具收到不在 enum 列表中的状态值 → 应返回 `"状态 code 'xxx' 无效，请先调用 listProjectStatus 获取可用状态"`
-3. **额外未知字段**: 请求中包含 inputSchema 未声明的字段（additionalProperties: false）→ 应拒绝并提示未知字段名
-4. **并发 ctx 污染**: 两个并发请求共享线程池时 ctx 不应串 — ThreadLocal 正确隔离。Task 2 Step 8a 测试。
-5. **Nacos 注册失败** ⚠️ **不在本计划范围**：本计划不引入 Nacos 依赖（mcp-agent 当前阶段直接调用下游 HTTP，不注册服务）。Nacos 优雅降级放入后续 `mcp-ipd` 服务计划。
+1. **空 Token 请求**: 请求缺少 Authorization header → 应返回 401 而非 NPE
+2. **无效枚举值**: 工具收到不在 enum 列表中的状态值 → 应返回中文可操作提示
+3. **额外未知字段**: 请求中包含 inputSchema 未声明的字段 → 应拒绝
+4. **并发 ctx 污染**: 并发请求 ThreadLocal 正确隔离
+5. **Nacos 注册失败** ⚠️ 不在本计划范围，后续处理
 
 ---
 
-### Task 1: 根 POM 与项目骨架
+### Task 1: 根 POM 与项目骨架 ✅ DONE
 
-**Files:**
-- Create: `lingji-mcp-v2/pom.xml`
-- Create: `lingji-mcp-v2/.gitignore`
-- Create: `lingji-mcp-v2/README.md`
+已完成。产出：
+- `pom.xml` — 根 BOM（groupId=com.lingji.mcp, artifactId=lingji-mcp-v2, version=2.0.0-SNAPSHOT）
+- `.gitignore`
+- `README.md`
+- `mcp-common/pom.xml`（占位，Task 2 重写）
 
-**Interfaces:**
-- Produces: 根 BOM，统一管理所有子模块的依赖版本。子模块通过 `<parent>` 引用。
-
-- [ ] **Step 1: 创建根 pom.xml**
-
-```xml
-<!-- 根 POM，packaging=pom，含 6 个子模块 -->
-<!-- groupId=com.lingji.mcp, artifactId=lingji-mcp-v2, version=2.0.0-SNAPSHOT -->
-<!-- 属性: java.version=17, spring-boot.version=3.5.16, spring-cloud.version=2025.0.0, spring-cloud-alibaba.version=2025.0.0.0, spring-ai.version=1.1.3 -->
-<!-- dependencyManagement 导入 spring-boot-dependencies, spring-cloud-dependencies, spring-cloud-alibaba-dependencies BOM -->
-<!-- dependencyManagement 声明 spring-ai-starter-mcp-server-webmvc, mcp-common, lombok -->
-<!-- pluginManagement 配置 spring-boot-maven-plugin (exclude lombok), maven-compiler-plugin (source=17, target=17, parameters=true, lombok annotation processor) -->
-<!-- repositories: spring-milestones, spring-releases -->
-```
-
-根 POM 依赖版本参考老工程 `reference/lingji-mcp/pom.xml`。
-
-- [ ] **Step 2: 创建 .gitignore**
-
-```
-target/
-*.class
-*.jar
-*.war
-.idea/
-*.iml
-.vscode/
-*.log
-.env
-```
-
-- [ ] **Step 3: 创建 README.md**
-
-一句话描述 + 六个服务列表 + 快速启动命令。
-
-- [ ] **Step 4: 验证 Maven 编译**
-
-Run: `mvn validate` from `lingji-mcp-v2/`
-Expected: BUILD SUCCESS
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add pom.xml .gitignore README.md
-git commit -m "chore: init lingji-mcp-v2 root pom with dependency management"
-```
+Commit: `51ef551`
 
 ---
 
 ### Task 2: mcp-common 极简共享库
 
 **Files:**
-- Create: `lingji-mcp-v2/mcp-common/pom.xml`
+- Create: `lingji-mcp-v2/mcp-common/pom.xml`（重写占位文件）
 - Create: `lingji-mcp-v2/mcp-common/src/main/java/com/lingji/mcp/common/context/McpRequestContext.java`
 - Create: `lingji-mcp-v2/mcp-common/src/main/java/com/lingji/mcp/common/auth/McpAuthContextFilter.java`
 - Create: `lingji-mcp-v2/mcp-common/src/main/java/com/lingji/mcp/common/response/UnifiedMcpResponse.java`
@@ -98,32 +54,32 @@ git commit -m "chore: init lingji-mcp-v2 root pom with dependency management"
 - Create: `lingji-mcp-v2/mcp-common/src/main/java/com/lingji/mcp/common/exception/McpBusinessException.java`
 - Create: `lingji-mcp-v2/mcp-common/src/test/java/com/lingji/mcp/common/context/McpRequestContextTest.java`
 - Create: `lingji-mcp-v2/mcp-common/src/test/java/com/lingji/mcp/common/auth/McpAuthContextFilterTest.java`
+- Create: `lingji-mcp-v2/mcp-common/src/test/java/com/lingji/mcp/common/auth/McpAuthContextFilterConcurrencyTest.java`
 
 **Interfaces:**
-- Consumes: 根 POM 的 `<parent>` 引用和 `<dependencyManagement>` 版本
+- Consumes: 根 POM 的 `<parent>` 引用（Task 1）
 - Produces:
-  - `McpRequestContext`: record，字段 `userId: String`, `tenantId: String`, `tenantCode: String`, `token: String`, `traceId: String`。仅服务端内部使用。
-  - `McpAuthContextFilter`: `OncePerRequestFilter`，从 Header 提取 `Authorization`, `X-User-Id`, `X-Tenant-Id`, `X-Trace-Id`，构造 McpRequestContext 写入 `request.setAttribute`。不在此阶段验签（验签逻辑在后续 task 从老工程搬迁 JWTUtils/MossTokenValidateUtil 后加入）。
-  - `UnifiedMcpResponse<T>`: record，字段 `code: int`, `message: String`, `data: T`。静态工厂方法 `success(T data)` 返回 code=0，`failure(int code, String message)` 返回错误。
-  - `McpBusinessException`: extends RuntimeException，字段 `code: int`, `message: String`。
-  - `GlobalMcpExceptionHandler`: `@RestControllerAdvice`，捕获 McpBusinessException → 返回 UnifiedMcpResponse.failure，捕获 Exception → 返回 code=500 + 通用错误消息（脱敏，不泄露堆栈）。
+  - `McpRequestContext`: record，字段 `userId`, `tenantId`, `tenantCode`, `token`, `traceId`
+  - `McpAuthContextFilter`: `OncePerRequestFilter`，从 Header 提取认证信息，写入 request attribute + ThreadLocal，缺少 Authorization 时返回 401
+  - `UnifiedMcpResponse<T>`: record(code, message, data)，静态工厂 `success()`/`failure()`
+  - `McpBusinessException`: extends RuntimeException(code, message)
+  - `GlobalMcpExceptionHandler`: `@RestControllerAdvice`，捕获业务异常返回结构化错误
 
-- [ ] **Step 1: 创建 mcp-common/pom.xml**
+- [ ] **Step 1: 重写 mcp-common/pom.xml**
 
-依赖列表（极简，对照 spec 第九节）：
-- `spring-boot-starter-web`（提供 servlet-api + jackson + spring-web）
-- `spring-boot-starter-validation`（Bean Validation）
+依赖：
+- `spring-boot-starter-web`（servlet-api + jackson）
+- `spring-boot-starter-validation`
 - `spring-ai-starter-mcp-server-webmvc`
 - `lombok`（provided）
 - `spring-boot-starter-test`（test）
 
-**不引入**: webflux, actuator, micrometer, httpclient, hutool, uni-openapi-sdk（这些在后续 task 中按需加入，当前 mcp-common 零冗余）。
+**不引入**: webflux, actuator, micrometer, httpclient, hutool, uni-openapi-sdk。
 
 - [ ] **Step 2: 创建 McpRequestContext**
 
 ```java
 package com.lingji.mcp.common.context;
-
 import lombok.Builder;
 
 @Builder
@@ -141,15 +97,10 @@ public record McpRequestContext(
 ```java
 package com.lingji.mcp.common.response;
 
-public record UnifiedMcpResponse<T>(
-    int code,
-    String message,
-    T data
-) {
+public record UnifiedMcpResponse<T>(int code, String message, T data) {
     public static <T> UnifiedMcpResponse<T> success(T data) {
         return new UnifiedMcpResponse<>(0, "success", data);
     }
-
     public static <T> UnifiedMcpResponse<T> failure(int code, String message) {
         return new UnifiedMcpResponse<>(code, message, null);
     }
@@ -160,145 +111,73 @@ public record UnifiedMcpResponse<T>(
 
 ```java
 package com.lingji.mcp.common.exception;
-
 import lombok.Getter;
 
 @Getter
 public class McpBusinessException extends RuntimeException {
     private final int code;
-
-    public McpBusinessException(int code, String message) {
-        super(message);
-        this.code = code;
-    }
+    public McpBusinessException(int code, String message) { super(message); this.code = code; }
 }
 ```
 
 - [ ] **Step 5: 创建 GlobalMcpExceptionHandler**
 
-`@RestControllerAdvice`，两个 `@ExceptionHandler`：
-- `McpBusinessException` → `UnifiedMcpResponse.failure(e.getCode(), e.getMessage())`
-- `Exception` → `UnifiedMcpResponse.failure(500, "服务内部错误")`，WARN 日志记录真实异常
+`@RestControllerAdvice`:
+- `@ExceptionHandler(McpBusinessException.class)` → `UnifiedMcpResponse.failure(e.getCode(), e.getMessage())`
+- `@ExceptionHandler(Exception.class)` → code=500，"服务内部错误"，WARN 日志记录真实异常（不泄露堆栈）
 
 - [ ] **Step 6: 创建 McpAuthContextFilter**
 
 ```java
-package com.lingji.mcp.common.auth;
-
-import com.lingji.mcp.common.context.McpRequestContext;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.core.Ordered;
-import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
-import java.io.IOException;
-import java.util.UUID;
-
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class McpAuthContextFilter extends OncePerRequestFilter {
-
-    private static final Logger log = LoggerFactory.getLogger(McpAuthContextFilter.class);
     public static final String CTX_ATTRIBUTE = "MCP_REQUEST_CONTEXT";
+    private static final ThreadLocal<McpRequestContext> CTX_HOLDER = new ThreadLocal<>();
+
+    public static McpRequestContext getCurrentContext() {
+        return CTX_HOLDER.get();
+    }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain filterChain)
-            throws ServletException, IOException {
-
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) {
         String authHeader = request.getHeader("Authorization");
-        String userId = request.getHeader("X-User-Id");
-        String tenantId = request.getHeader("X-Tenant-Id");
-        String traceId = request.getHeader("X-Trace-Id");
-
-        // 如果没有 Authorization header，直接返回 401
         if (authHeader == null || authHeader.isBlank()) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"code\":401,\"message\":\"缺少认证信息，请在 Authorization header 中提供有效的 token\"}");
+            response.setStatus(401);
+            response.getWriter().write("{\"code\":401,\"message\":\"缺少认证信息\"}");
             return;
         }
-
-        if (traceId == null || traceId.isBlank()) {
-            traceId = UUID.randomUUID().toString();
-        }
-
+        String token = authHeader.startsWith("Bearer ") ? authHeader.substring(7) : authHeader;
+        String traceId = Optional.ofNullable(request.getHeader("X-Trace-Id")).orElse(UUID.randomUUID().toString());
         McpRequestContext ctx = McpRequestContext.builder()
-                .userId(userId)
-                .tenantId(tenantId)
-                .tenantCode(null) // 由 token 验签后回填，当前 task 占位
-                .token(authHeader.startsWith("Bearer ") ? authHeader.substring(7) : authHeader)
-                .traceId(traceId)
-                .build();
-
+            .userId(request.getHeader("X-User-Id"))
+            .tenantId(request.getHeader("X-Tenant-Id"))
+            .token(token)
+            .traceId(traceId)
+            .build();
         request.setAttribute(CTX_ATTRIBUTE, ctx);
-
-        log.debug("MCP context built: userId={}, tenantId={}, traceId={}", userId, tenantId, traceId);
-        filterChain.doFilter(request, response);
+        CTX_HOLDER.set(ctx);
+        try { chain.doFilter(request, response); } finally { CTX_HOLDER.remove(); }
     }
 }
 ```
 
-- [ ] **Step 7: 编写 McpRequestContext 单元测试**
+- [ ] **Step 7: 编写 6 个单元测试**
 
-```java
-// mcp-common/src/test/java/com/lingji/mcp/common/context/McpRequestContextTest.java
-@Test
-void shouldCreateContextWithAllFields() {
-    McpRequestContext ctx = McpRequestContext.builder()
-            .userId("user123")
-            .tenantId("tenant456")
-            .token("bearer-token-xxx")
-            .traceId("trace-789")
-            .build();
-    assertEquals("user123", ctx.userId());
-    assertEquals("tenant456", ctx.tenantId());
-    assertEquals("bearer-token-xxx", ctx.token());
-    assertEquals("trace-789", ctx.traceId());
-    assertNull(ctx.tenantCode()); // 非必填，可空
-}
-```
+Test cases:
+1. `shouldCreateContextWithAllFields` — record builder 正常
+2. `shouldReturn401WhenNoAuthHeader` — filter 返回 401
+3. `shouldSetContextAttributeWithValidHeaders` — request attribute 正确
+4. `shouldUseAuthorizationHeaderAsToken` — token 提取正确
+5. `shouldGenerateTraceIdWhenMissing` — 缺失时生成 UUID
+6. `shouldIsolateContextBetweenConcurrentRequests` — ThreadLocal 隔离
 
-- [ ] **Step 8: 编写 McpAuthContextFilter 单元测试**
-
-```java
-// mcp-common/src/test/java/com/lingji/mcp/common/auth/McpAuthContextFilterTest.java
-// 使用 MockHttpServletRequest/Response + MockFilterChain
-@Test
-void shouldReturn401WhenNoAuthHeader()  // 验证 status=401
-@Test
-void shouldSetContextAttributeWithValidHeaders()  // 验证 request.getAttribute(CTX_ATTRIBUTE) 非空
-@Test
-void shouldUseAuthorizationHeaderAsToken()  // 验证 ctx.token() 正确提取
-@Test
-void shouldGenerateTraceIdWhenMissing()  // 验证 X-Trace-Id 缺失时自动生成 UUID
-```
-
-- [ ] **Step 8a: 编写并发 ctx 隔离测试**
-
-```java
-// mcp-common/src/test/java/com/lingji/mcp/common/auth/McpAuthContextFilterConcurrencyTest.java
-@Test
-void shouldIsolateContextBetweenConcurrentRequests() throws Exception {
-    // 使用 ExecutorService 提交 10 个并发请求，每个携带不同的 X-User-Id
-    // 验证每个请求在其 filter chain 中得到的 ctx.userId 与发送的 X-User-Id 一致
-    // ThreadLocal 实现：验证线程间不互相污染
-}
-```
-
-- [ ] **Step 9: 运行测试验证通过**
+- [ ] **Step 8: 运行测试**
 
 Run: `mvn test -pl mcp-common`
-Expected: All 6 tests PASS (5 unit + 1 concurrency), BUILD SUCCESS
+Expected: All 6 tests PASS, BUILD SUCCESS
 
-- [ ] **Step 10: Commit**
+- [ ] **Step 9: Commit**
 
 ```bash
 git add mcp-common/
@@ -307,309 +186,170 @@ git commit -m "feat(mcp-common): add minimal shared library with ctx, auth filte
 
 ---
 
-### Task 3: mcp-agent 样板服务骨架
+### Task 3: mcp-ipd 服务骨架
 
 **Files:**
-- Create: `lingji-mcp-v2/mcp-agent/pom.xml`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/AgentApplication.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/resources/application.yml`
-- Create: `lingji-mcp-v2/mcp-agent/src/test/java/com/lingji/mcp/agent/AgentApplicationTest.java`
+- Create: `lingji-mcp-v2/mcp-ipd/pom.xml`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/IpdApplication.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/resources/application.yml`
+- Create: `lingji-mcp-v2/mcp-ipd/src/test/java/com/lingji/mcp/ipd/IpdApplicationTest.java`
 
 **Interfaces:**
-- Consumes:
-  - 根 POM `<parent>`
-  - `mcp-common` 依赖（McpAuthContextFilter, UnifiedMcpResponse, GlobalMcpExceptionHandler）
-- Produces:
-  - `AgentApplication`: Spring Boot 入口类，`@SpringBootApplication`，端口 8086
-  - `application.yml`: 服务名 `mcp-agent`，端口 8086，禁用不必要的自动配置
+- Consumes: 根 POM + mcp-common（Task 2）
+- Produces: Spring Boot 应用，端口 8082，服务名 mcp-ipd
 
-- [ ] **Step 1: 创建 mcp-agent/pom.xml**
+- [ ] **Step 1: 创建 mcp-ipd/pom.xml**
 
-依赖：
-- `spring-boot-starter-web`
-- `spring-ai-starter-mcp-server-webmvc`
-- `com.lingji.mcp:mcp-common:${project.version}`
-- `lombok` (provided)
-- `spring-boot-starter-test` (test)
+依赖：spring-boot-starter-web, spring-ai-starter-mcp-server-webmvc, mcp-common, lombok(provided), spring-boot-starter-test(test)。使用 spring-boot-maven-plugin。
 
-使用 `spring-boot-maven-plugin` 打包为可执行 jar。
+- [ ] **Step 2: 创建 IpdApplication.java**
 
-- [ ] **Step 2: 创建 AgentApplication.java**
-
-```java
-package com.lingji.mcp.agent;
-
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
-
-@SpringBootApplication
-public class AgentApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(AgentApplication.class, args);
-    }
-}
-```
+`@SpringBootApplication`，main 方法。
 
 - [ ] **Step 3: 创建 application.yml**
 
 ```yaml
 server:
-  port: 8086
-
+  port: 8082
 spring:
   application:
-    name: mcp-agent
+    name: mcp-ipd
   ai:
     mcp:
       server:
-        name: mcp-agent
+        name: mcp-ipd
         version: 2.0.0
-
 logging:
   level:
     com.lingji.mcp: DEBUG
 ```
 
-- [ ] **Step 4: 编写启动测试**
+- [ ] **Step 4: 编写 contextLoads 测试并验证**
 
-```java
-// mcp-agent/src/test/java/com/lingji/mcp/agent/AgentApplicationTest.java
-@SpringBootTest
-class AgentApplicationTest {
-    @Test
-    void contextLoads() {
-        // 验证 Spring 上下文正常启动
-    }
-}
-```
+Run: `mvn test -pl mcp-ipd`
+Expected: 1 test PASS
 
-- [ ] **Step 5: 运行测试验证启动**
+- [ ] **Step 5: 根 POM 添加 mcp-ipd 模块**
 
-Run: `mvn test -pl mcp-agent`
-Expected: contextLoads PASS, BUILD SUCCESS
+Root `pom.xml` 的 `<modules>` 添加 `<module>mcp-ipd</module>`。
 
-- [ ] **Step 6: 在根 POM 中添加 mcp-agent 模块**
-
-Root `pom.xml` 的 `<modules>` 中添加 `<module>mcp-agent</module>`。
-
-- [ ] **Step 7: Commit**
-
-```bash
-git add mcp-agent/ pom.xml
-git commit -m "feat(mcp-agent): add bootable service skeleton on port 8086"
-```
+- [ ] **Step 6: Commit**
 
 ---
 
-### Task 4: mcp-agent 工具接口与 Payload 定义
+### Task 4: mcp-ipd 22 个工具接口与 Payload
 
 **Files:**
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/AgentRegistryTool.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/AgentDiscoveryTool.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/payload/RegisterAgentPayload.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/payload/SearchAgentPayload.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/IpdProjectTool.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/IpdWorkItemTool.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/IpdPlanTool.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/IpdMemberTool.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/IpdDashboardTool.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/payload/*.java`（约 15 个 Payload 类）
 
 **Interfaces:**
-- Consumes: mcp-agent 骨架（Task 3）, mcp-common（McpRequestContext, UnifiedMcpResponse）
-- Produces:
-  - `AgentRegistryTool`: `@Tool` 类，包含 `registerAgent`, `updateAgent`, `deleteAgent`, `getAgent`, `listAgents`
-  - `AgentDiscoveryTool`: `@Tool` 类，包含 `searchAgents`, `getAgentCapabilities`, `recommendAgents`, `getAgentStats`
-  - 各 Payload 类：`@Valid` + Bean Validation + `enum` + `additionalProperties: false`
+- Consumes: mcp-ipd 骨架（Task 3），mcp-common
+- Produces: 22 个 @Tool 方法，camelCase，description ≤ 150 字，所有 Payload 含 @Valid + Bean Validation + enum
 
-**工具清单（对照 spec 第八节，mcp-agent 域 9 个工具）：**
+**工具清单（对照 spec 第八节）：**
 
-| 工具名 | 说明 |
-|--------|------|
-| `registerAgent` | 注册新智能体 |
-| `updateAgent` | 更新智能体信息 |
-| `deleteAgent` | 删除智能体 |
-| `getAgent` | 获取单个智能体详情 |
-| `listAgents` | 分页列出智能体 |
-| `searchAgents` | 按条件搜索智能体 |
-| `getAgentCapabilities` | 获取智能体能力清单 |
-| `recommendAgents` | 按任务推荐智能体 |
-| `getAgentStats` | 获取智能体使用统计 |
+| 工具名 | Tool 类 | 对应老功能 |
+|--------|---------|-----------|
+| `listProjects` | IpdProjectTool | getProjectList/listUserProjects/queryProjectList |
+| `getProject` | IpdProjectTool | getProjectDetail/getProjectSummary |
+| `createProject` | IpdProjectTool | createProject |
+| `updateProject` | IpdProjectTool | updateProject |
+| `deleteProject` | IpdProjectTool | deleteProject |
+| `listProjectMembers` | IpdMemberTool | listProjectMembers |
+| `addProjectMembers` | IpdMemberTool | addMembers |
+| `removeProjectMembers` | IpdMemberTool | removeMembers |
+| `updateProjectMembers` | IpdMemberTool | updateMembers |
+| `getOrgStructure` | IpdMemberTool | queryOrgStructure |
+| `listPlans` | IpdPlanTool | listPlans/queryPlans/getPlanDetail |
+| `createPlan` | IpdPlanTool | createPlan |
+| `updatePlan` | IpdPlanTool | updatePlan |
+| `deletePlans` | IpdPlanTool | deletePlans |
+| `createWorkItems` | IpdWorkItemTool | createWorkItem + batchCreateWorkItems（合并，内部路由单/批量/迭代） |
+| `listWorkItems` | IpdWorkItemTool | listWorkItems + queryWorkItemTree（加 view: tree 选项） |
+| `getWorkItem` | IpdWorkItemTool | getWorkItemDetail/getIssueDetail |
+| `updateWorkItems` | IpdWorkItemTool | batchUpdateWorkItems + updateIssue |
+| `deleteWorkItems` | IpdWorkItemTool | batchDeleteWorkItems |
+| `listProjectStatus` | IpdProjectTool | listProjectStatus |
+| `getDashboard` | IpdDashboardTool | getIpdDashboardPanel |
+| `createWorkHour` | IpdDashboardTool | createProjectWorkHour |
 
-- [ ] **Step 1: 创建 RegisterAgentPayload**
+- [ ] **Step 1: 创建 IpdProjectTool（6 个 @Tool 方法）**
 
-```java
-// mcp-agent/src/main/java/.../tool/payload/RegisterAgentPayload.java
-// 使用 record，字段：
-// - @NotBlank String name (智能体名称)
-// - @NotBlank String description (描述, ≤ 500 字)
-// - @NotNull List<String> capabilities (能力标签)
-// - String endpoint (服务端点 URL)
-// - @NotBlank String ownerId (负责人 ID)
-// 全 camelCase，additionalProperties: false
-```
+关键 payload: `ProjectQueryPayload`(keyword, pageSize, pageNum), `ProjectPayload`(name, description, templateId 等)。所有方法返回 `UnifiedMcpResponse<...>`，占位实现抛 `McpBusinessException(501, "xxx 功能开发中")`。
 
-- [ ] **Step 2: 创建 SearchAgentPayload**
+- [ ] **Step 2: 创建 IpdWorkItemTool（5 个 @Tool 方法）**
 
-```java
-// SearchAgentPayload record:
-// - String keyword (搜索关键词)
-// - List<String> capabilities (能力筛选)
-// - @Min(1) @Max(100) int pageSize=20
-// - @Min(1) int pageNum=1
-```
+关键 payload: `WorkItemCreatePayload`（@NotBlank title, @NotNull projectId, workItemType, status 等，enum 字段声明 enum），`WorkItemQueryPayload`（projectId, status, view: list|tree, pageSize, pageNum）。
 
-- [ ] **Step 3: 创建 AgentRegistryTool（工具定义 + 占位实现）**
+`createWorkItems` 接受 `List<WorkItemCreatePayload>`，内部路由单条/批量/迭代。
 
-所有方法返回 `UnifiedMcpResponse`，当前 body 抛出 `UnsupportedOperationException("not implemented")`，等 Task 5 的 Service 层实现后替换。
+- [ ] **Step 3: 创建 IpdPlanTool（4 个 @Tool 方法）**
 
-每个 @Tool 方法的 description ≤ 150 字，不含 SOP 步骤。
+- [ ] **Step 4: 创建 IpdMemberTool（5 个 @Tool 方法）**
 
-示例：
-```java
-@Component
-public class AgentRegistryTool {
+- [ ] **Step 5: 创建 IpdDashboardTool（2 个 @Tool 方法）**
 
-    @Tool(description = "注册一个新的智能体到平台。需要提供名称、描述、能力标签和负责人ID。")
-    public UnifiedMcpResponse<Map<String, Object>> registerAgent(
-            @Valid RegisterAgentPayload payload) {
-        throw new McpBusinessException(501, "registerAgent 功能开发中");
-    }
-    // ... 其余 4 个方法
-}
-```
+- [ ] **Step 6: 编写 Payload 校验测试**
 
-- [ ] **Step 4: 创建 AgentDiscoveryTool（工具定义 + 占位实现）**
+验证：空 name → ConstraintViolation；无效 enum → ConstraintViolation；缺 projectId → ConstraintViolation。
 
-同上，4 个 @Tool 方法，占位实现。
-
-- [ ] **Step 5: 编写 Payload 校验测试**
-
-```java
-// mcp-agent/src/test/java/com/lingji/mcp/agent/tool/payload/PayloadValidationTest.java
-@Test
-void shouldRejectEmptyAgentName() // name 为空 → ConstraintViolation
-@Test
-void shouldRejectInvalidPageSize() // pageSize=0 → ConstraintViolation
-@Test
-void shouldRejectMissingOwnerId() // ownerId=null → ConstraintViolation
-```
-
-- [ ] **Step 6: 运行测试**
-
-Run: `mvn test -pl mcp-agent`
-Expected: All tests PASS
-
-- [ ] **Step 7: Commit**
-
-```bash
-git add mcp-agent/src/main/java/com/lingji/mcp/agent/tool/
-git commit -m "feat(mcp-agent): define 9 tool interfaces with validated payloads"
-```
+- [ ] **Step 7: 运行测试并 Commit**
 
 ---
 
-### Task 5: mcp-agent Service 层 + 老工程逻辑搬迁
+### Task 5: mcp-ipd Service 层 + 老工程逻辑搬迁
 
 **Files:**
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/service/AgentRegistryService.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/service/AgentDiscoveryService.java`
-- Create: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/config/AgentServiceConfig.java`
-- Modify: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/AgentRegistryTool.java`
-- Modify: `lingji-mcp-v2/mcp-agent/src/main/java/com/lingji/mcp/agent/tool/AgentDiscoveryTool.java`
-- Test: `lingji-mcp-v2/mcp-agent/src/test/java/com/lingji/mcp/agent/service/AgentRegistryServiceTest.java`
-- Test: `lingji-mcp-v2/mcp-agent/src/test/java/com/lingji/mcp/agent/service/AgentDiscoveryServiceTest.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/config/IpdServiceConfig.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/service/IpdProjectService.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/service/IpdWorkItemService.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/service/IpdPlanService.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/service/IpdMemberService.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/service/IpdDashboardService.java`
+- Create: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/client/IpdAccessClient.java`
+- Modify: `lingji-mcp-v2/mcp-ipd/src/main/java/com/lingji/mcp/ipd/tool/*.java`（替换占位实现）
+- Test: `lingji-mcp-v2/mcp-ipd/src/test/java/com/lingji/mcp/ipd/service/*Test.java`
 
 **Interfaces:**
-- Consumes:
-  - Task 4 的 Tool 类和 Payload 类
-  - 老工程 `reference/lingji-mcp/mcp-server/src/main/java/.../service/AgentRegistryService.java` 和 `AgentDiscoveryService.java`（参考调用逻辑）
-  - 老工程 `reference/lingji-mcp/mcp-common/src/main/java/.../client/` 下的 HTTP 调用支持类（RestClientSupport 模式）
-- Produces:
-  - `AgentRegistryService`: 封装 5 个注册相关操作的 HTTP 调用逻辑
-  - `AgentDiscoveryService`: 封装 4 个发现相关操作的 HTTP 调用逻辑
-  - `AgentServiceConfig`: 下游 Access Service URL 配置
+- Consumes: Task 4 的 Tool/Payload，老工程 reference/lingji-mcp/mcp-server 中对应的 Service 类（参考调用逻辑）
+- Produces: 实际可调用的下游 HTTP 逻辑
 
-- [ ] **Step 1: 创建 AgentServiceConfig**
+- [ ] **Step 1: 创建 IpdServiceConfig**
 
 ```java
 @Configuration
-@ConfigurationProperties(prefix = "mcp.agent.service")
-public class AgentServiceConfig {
-    private String baseUrl;  // 下游 Access Service 的基础 URL
+@ConfigurationProperties(prefix = "mcp.ipd.service")
+public class IpdServiceConfig {
+    private String baseUrl;
 }
 ```
 
-在 `application.yml` 中添加：
-```yaml
-mcp:
-  agent:
-    service:
-      base-url: ${AGENT_SERVICE_URL:http://localhost:8080}
-```
+application.yml 添加 mcp.ipd.service.base-url 配置。
 
-- [ ] **Step 2: 从老工程搬迁 HTTP 调用工具类到 mcp-common**
+- [ ] **Step 2: 创建 IpdAccessClient**
 
-从 `reference/lingji-mcp/mcp-common/src/main/java/.../client/` 搬迁：
-- `RestClientSupport`（或等效的 WebClient 封装）
-- 如果老工程用的是 RestTemplate，在新工程中创建等价的 `RestClientHelper`
+封装下游 HTTP 调用（使用 RestTemplate 或 WebClient），处理 ctx 注入请求头（从 McpAuthContextFilter.getCurrentContext() 获取）。
 
-这些放 mcp-common 是因为所有子模块都需要。
+- [ ] **Step 3-7: 逐个实现 5 个 Service 类**
 
-- [ ] **Step 3: 编写 AgentRegistryService**
+每个 Service 注入 IpdAccessClient，方法签名: `public UnifiedMcpResponse<Xxx> methodName(XxxPayload payload)`，内部 `McpRequestContext ctx = McpAuthContextFilter.getCurrentContext()`。
 
-```java
-@Service
-public class AgentRegistryService {
-    // registerAgent(RegisterAgentPayload payload, McpRequestContext ctx) -> UnifiedMcpResponse
-    // updateAgent(String agentId, UpdateAgentPayload payload, McpRequestContext ctx) -> UnifiedMcpResponse
-    // deleteAgent(String agentId, McpRequestContext ctx) -> UnifiedMcpResponse
-    // getAgent(String agentId, McpRequestContext ctx) -> UnifiedMcpResponse
-    // listAgents(int pageNum, int pageSize, McpRequestContext ctx) -> UnifiedMcpResponse
-}
-```
+实现策略：从老工程 `reference/lingji-mcp/mcp-server/src/main/java/.../service/IpdXxxService.java` 搬迁核心调用逻辑，但不搬老 Payload（376 个 → 用新的 15 个精简 Payload）。
 
-调用下游 Access Service 的对应接口。ctx 从方法参数传入（不暴露在 Tool 签名中 — 从 Reactor Context 或 request attribute 获取后传入）。
+- [ ] **Step 8: 替换 Tool 类的占位实现**
 
-- [ ] **Step 4: 编写 AgentDiscoveryService**
+各 Tool 注入对应 Service，方法体调用 service 方法。
 
-```java
-@Service
-public class AgentDiscoveryService {
-    // searchAgents(SearchAgentPayload payload, McpRequestContext ctx) -> UnifiedMcpResponse
-    // getAgentCapabilities(String agentId, McpRequestContext ctx) -> UnifiedMcpResponse
-    // recommendAgents(String task, McpRequestContext ctx) -> UnifiedMcpResponse
-    // getAgentStats(String agentId, McpRequestContext ctx) -> UnifiedMcpResponse
-}
-```
+- [ ] **Step 9: 编写 Service 测试（Mock 下游）**
 
-- [ ] **Step 5: 重写 AgentRegistryTool 和 AgentDiscoveryTool**
+每个 Service 至少 2 个测试：正常返回 + 下游错误处理。
 
-将占位实现替换为调用对应 Service。ctx 从静态工具方法 `McpAuthContextFilter.getCurrentContext()` 获取。
-
-Tool 方法 signature 中无 ctx 形参：
-```java
-@Tool(description = "注册一个新的智能体到平台...")
-public UnifiedMcpResponse<Map<String, Object>> registerAgent(@Valid RegisterAgentPayload payload) {
-    McpRequestContext ctx = McpAuthContextFilter.getCurrentContext();
-    return agentRegistryService.registerAgent(payload, ctx);
-}
-```
-
-需要在 `McpAuthContextFilter` 中添加静态获取方法（用 ThreadLocal 或 RequestContextHolder）。
-
-- [ ] **Step 6: 编写 Service 层单元测试**
-
-Mock 下游 HTTP 调用，验证逻辑正确性：
-- `shouldRegisterAgentSuccessfully`
-- `shouldReturnErrorWhenDownstreamFails`
-- `shouldSearchAgentsWithCorrectFilters`
-
-- [ ] **Step 7: 运行测试**
-
-Run: `mvn test -pl mcp-agent -pl mcp-common`
-Expected: All tests PASS
-
-- [ ] **Step 8: Commit**
-
-```bash
-git add mcp-agent/src/main/java/com/lingji/mcp/agent/service/ mcp-agent/src/main/java/com/lingji/mcp/agent/config/ mcp-agent/src/main/java/com/lingji/mcp/agent/tool/ mcp-common/src/main/java/com/lingji/mcp/common/
-git commit -m "feat(mcp-agent): implement service layer with downstream HTTP calls, ported from legacy"
-```
+- [ ] **Step 10: 运行全量测试并 Commit**
 
 ---
 
@@ -617,187 +357,37 @@ git commit -m "feat(mcp-agent): implement service layer with downstream HTTP cal
 
 **Files:**
 - Create: `lingji-mcp-v2/ci/validate-tools.sh`
-- Create: `lingji-mcp-v2/ci/check-tool-checklist.sh`
 - Create: `lingji-mcp-v2/.github/workflows/ci.yml`
 
-**Interfaces:**
-- Consumes: 已定义的 @Tool 方法和 skill 文件
-- Produces: CI 流水线，在 PR 时自动校验
-
-- [ ] **Step 1: 创建 GitHub Actions CI 流水线**
-
-```yaml
-# .github/workflows/ci.yml
-name: CI
-on: [push, pull_request]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { java-version: '17', distribution: 'temurin' }
-      - run: mvn test --batch-mode
-      - run: bash ci/validate-tools.sh
-```
-
-- [ ] **Step 2: 创建 validate-tools.sh**
-
-从 `@Tool` 注解提取工具名，与 skill 的 `allowed-tools` 交叉验证：
-1. 扫描所有 `@Tool(description=...)` → 提取实际工具名列表
-2. 扫描所有 `skills/*/SKILL.md` 的 frontmatter `allowed-tools` → 提取引用
-3. 报告悬空引用（allowed-tools 中存在但实际 @Tool 中不存在）
-4. 报告未覆盖工具（有 @Tool 但无 skill 引用）→ warning 非 error
-
-脚本在当前阶段输出 warning（因为还没创建 skills）。
-
-- [ ] **Step 3: 创建 check-tool-checklist.sh**
-
-运行 @Tool 方法的基本静态检查：
-1. 工具名是否 camelCase
-2. description 是否 ≤ 150 字
-3. 参数是否有 `@Valid` 注解
-4. 方法签名无 `McpRequestContext` 参数
-
-- [ ] **Step 4: 本地验证脚本可运行**
-
-Run: `bash ci/validate-tools.sh` and `bash ci/check-tool-checklist.sh`
-Expected: 脚本执行无错误（当前阶段允许 warning）
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add ci/ .github/
-git commit -m "ci: add tool validation scripts and GitHub Actions workflow"
-```
+- [ ] **Step 1: 创建 ci.yml** — Maven test + validate-tools.sh
+- [ ] **Step 2: 创建 validate-tools.sh** — 扫描 @Tool → 交叉验证 skill allowed-tools
+- [ ] **Step 3: 本地验证脚本可运行**
+- [ ] **Step 4: Commit**
 
 ---
 
-### Task 7: Skills 目录与 mcp-agent Skill 文件
+### Task 7: IPD Skill 文件
 
 **Files:**
-- Create: `lingji-mcp-v2/skills/register-agent/SKILL.md`
-- Create: `lingji-mcp-v2/skills/search-agents/SKILL.md`
+- Create: `lingji-mcp-v2/skills/create-work-items/SKILL.md`
+- Create: `lingji-mcp-v2/skills/list-work-items/SKILL.md`
 - Create: `lingji-mcp-v2/skills/README.md`
 
-**Interfaces:**
-- Consumes: mcp-agent 的 9 个 @Tool 方法
-- Produces: skill 文件，纯编排说明书，不重复 schema 已有内容
+**内容约束:**
+- Skill 只写多工具编排流程，不重复 schema 中的参数说明
+- frontmatter 必含 name/description/allowed-tools
+- allowed-tools 必须命中真实 @Tool 方法名
 
-- [ ] **Step 1: 创建 skills/README.md**
-
-说明 skill 目录规范：
-- 每个 skill 一个子目录，内含 SKILL.md
-- frontmatter 必含 `name`, `description`, `allowed-tools`
-- `allowed-tools` 列出的工具名必须对应真实 @Tool
-- skill 只描述「何时用哪个工具、多工具编排流程」，不重复参数说明
-
-- [ ] **Step 2: 创建 register-agent/SKILL.md**
-
-```markdown
----
-name: register-agent
-description: 注册新智能体到灵畿平台
-allowed-tools:
-  - registerAgent
-  - getAgent
-  - listAgents
----
-
-# 注册智能体
-
-## 流程
-
-1. 先调用 `listAgents` 检查是否已存在同名智能体
-2. 使用 `registerAgent` 注册新智能体
-3. 用 `getAgent` 验证注册结果
-```
-
-不写「name 参数怎么填」「capabilities 有哪些可选项」——这些在 tool 的 inputSchema 中。
-
-- [ ] **Step 3: 创建 search-agents/SKILL.md**
-
-类似结构，allowed-tools 包含 `searchAgents`, `getAgentCapabilities`, `recommendAgents`, `getAgentStats`。
-
-- [ ] **Step 4: 验证 validate-tools.sh 对现有 skill 的检查**
-
-Run: `bash ci/validate-tools.sh`
-Expected: 无悬空引用 error，工具覆盖率报告正确
-
+- [ ] **Step 1-3: 创建 3 个 skill 文件**
+- [ ] **Step 4: 验证 validate-tools.sh 检查通过**
 - [ ] **Step 5: Commit**
-
-```bash
-git add skills/
-git commit -m "docs(skills): add skills directory and mcp-agent orchestration skills"
-```
 
 ---
 
 ### Task 8: 整体构建验证 + 集成测试
 
-**Files:**
-- Create: `lingji-mcp-v2/mcp-agent/src/test/java/com/lingji/mcp/agent/integration/ToolsListTest.java`
-
-**Interfaces:**
-- Consumes: 所有已完成的 Task
-- Produces: 端到端验证 — 服务启动后 `/mcp/tools/list` 返回的 schema 满足铁律验收标准
-
-- [ ] **Step 1: 根 POM modules 列表完整**
-
-确认根 pom.xml 的 `<modules>` 包含：`mcp-common`, `mcp-agent`。
-
-- [ ] **Step 2: 全量编译**
-
-Run: `mvn clean compile` from root
-Expected: BUILD SUCCESS，无编译错误
-
-- [ ] **Step 3: 全量测试**
-
-Run: `mvn test` from root
-Expected: All tests PASS, BUILD SUCCESS
-
-- [ ] **Step 4: 编写集成测试 — 验证 tools/list 响应**
-
-```java
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@AutoConfigureMockMvc
-class ToolsListTest {
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Test
-    void toolsListShouldReturnNineTools() {
-        // GET /mcp/tools/list → 响应 JSON 中包含 9 个 tool 定义
-    }
-
-    @Test
-    void eachToolShouldHaveValidNameAndDescription() {
-        // 每个 tool 的 name 是 camelCase，description 非空且 ≤ 150 字
-    }
-
-    @Test
-    void eachToolInputSchemaShouldHaveAdditionalPropertiesFalse() {
-        // 每个 tool 的 inputSchema.additionalProperties = false
-    }
-
-    @Test
-    void noToolShouldExposeMcpRequestContextInSchema() {
-        // 每个 tool 的 inputSchema.properties 不含 ctx/userToken/token 等字段
-    }
-}
-```
-
-- [ ] **Step 5: 运行集成测试**
-
-Run: `mvn test -pl mcp-agent -Dtest=ToolsListTest`
-Expected: 4 个集成测试 PASS（当前 Service 抛 501 不影响 tools/list 返回）
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add .
-git commit -m "test(mcp-agent): add integration tests for tools/list contract validation"
-```
-
----
+- [ ] **Step 1: 根 POM modules 列表完整** — mcp-common, mcp-ipd
+- [ ] **Step 2: `mvn clean compile`** — BUILD SUCCESS
+- [ ] **Step 3: `mvn test`** — All tests PASS
+- [ ] **Step 4: 集成测试** — `@SpringBootTest` 验证 tools/list 返回 22 个工具，每个 schema 满足铁律（name camelCase, description ≤ 150, additionalProperties: false, 无 ctx 字段）
+- [ ] **Step 5: Commit**

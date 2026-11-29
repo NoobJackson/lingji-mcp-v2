@@ -57,17 +57,33 @@ public class IpdAccessClient {
         this.config = config;
     }
 
-    public Map<String, Object> get(String path, McpRequestContext ctx) {
-        return exchange(path, HttpMethod.GET, null, ctx);
+    // ── custom access service ──
+    public Map<String, Object> customGet(String path, McpRequestContext ctx) {
+        return exchange(config.getCustomBaseUrl(), path, HttpMethod.GET, null, ctx);
+    }
+    public Map<String, Object> customPost(String path, Object body, McpRequestContext ctx) {
+        return exchange(config.getCustomBaseUrl(), path, HttpMethod.POST, body, ctx);
     }
 
-    public Map<String, Object> post(String path, Object body, McpRequestContext ctx) {
-        return exchange(path, HttpMethod.POST, body, ctx);
+    // ── codearts access service ──
+    public Map<String, Object> codeartsGet(String path, McpRequestContext ctx) {
+        return exchange(config.getCodeartsBaseUrl(), path, HttpMethod.GET, null, ctx);
+    }
+    public Map<String, Object> codeartsPost(String path, Object body, McpRequestContext ctx) {
+        return exchange(config.getCodeartsBaseUrl(), path, HttpMethod.POST, body, ctx);
+    }
+
+    // ── codebuild access service ──
+    public Map<String, Object> codebuildGet(String path, McpRequestContext ctx) {
+        return exchange(config.getCodebuildBaseUrl(), path, HttpMethod.GET, null, ctx);
+    }
+    public Map<String, Object> codebuildPost(String path, Object body, McpRequestContext ctx) {
+        return exchange(config.getCodebuildBaseUrl(), path, HttpMethod.POST, body, ctx);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private Map<String, Object> exchange(String path, HttpMethod method, Object body, McpRequestContext ctx) {
-        String url = config.getBaseUrl() + path;
+    private Map<String, Object> exchange(String baseUrl, String path, HttpMethod method, Object body, McpRequestContext ctx) {
+        String url = baseUrl + path;
         try {
             HttpHeaders headers = buildHeaders(ctx);
             ResponseEntity<Map> resp = restTemplate.exchange(

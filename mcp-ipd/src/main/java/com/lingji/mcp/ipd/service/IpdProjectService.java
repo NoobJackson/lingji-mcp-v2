@@ -46,44 +46,44 @@ public class IpdProjectService {
         if (!search.isEmpty()) {
             path += "&search=" + urlEncode(search);
         }
-        return UnifiedMcpResponse.success(client.get(path, ctx));
+        return UnifiedMcpResponse.success(client.codebuildGet(path, ctx));
     }
 
     /**
-     * 项目详情：POST /project/info/detail/get，body 同时带 snake_case 与 camelCase 键（与老工程一致）。
+     * 项目详情：POST /project/info/detail/get → codearts access service
      */
     public UnifiedMcpResponse<Map<String, Object>> getProject(ProjectIdPayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = idBody(payload);
-        return UnifiedMcpResponse.success(client.post("/project/info/detail/get", body, ctx));
+        return UnifiedMcpResponse.success(client.codeartsPost("/project/info/detail/get", body, ctx));
     }
 
     /**
-     * 创建项目：POST /addProject。
+     * 创建项目：POST /addProject → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> createProject(ProjectCreatePayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.post("/addProject", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/addProject", body, ctx));
     }
 
     /**
-     * 更新项目：POST /updateProject。
+     * 更新项目：POST /updateProject → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> updateProject(ProjectUpdatePayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
         Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.post("/updateProject", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/updateProject", body, ctx));
     }
 
     /**
-     * 删除项目：POST /deleteProject，operatorId 缺省取当前用户。
+     * 删除项目：POST /deleteProject → custom access service
      */
     public UnifiedMcpResponse<Map<String, Object>> deleteProject(ProjectIdPayload payload) {
         PayloadValidator.validate(payload);
@@ -91,11 +91,11 @@ public class IpdProjectService {
 
         Map<String, Object> body = idBody(payload);
         body.put("operatorId", ctx.userId());
-        return UnifiedMcpResponse.success(client.post("/deleteProject", body, ctx));
+        return UnifiedMcpResponse.success(client.customPost("/deleteProject", body, ctx));
     }
 
     /**
-     * 项目可用状态列表：GET /project/field/status?projectId=&amp;categories=
+     * 项目可用状态列表：GET /project/field/status → codearts access service
      */
     public UnifiedMcpResponse<Map<String, Object>> listProjectStatus(ProjectIdPayload payload) {
         PayloadValidator.validate(payload);
@@ -103,7 +103,7 @@ public class IpdProjectService {
 
         String path = "/project/field/status?projectId=" + urlEncode(payload.projectId())
                 + "&categories=";
-        return UnifiedMcpResponse.success(client.get(path, ctx));
+        return UnifiedMcpResponse.success(client.codeartsGet(path, ctx));
     }
 
     private static Map<String, Object> idBody(ProjectIdPayload payload) {
