@@ -13,7 +13,10 @@ import java.util.Map;
 
 /**
  * IPD 仪表盘与工时工具集（2 个 MCP 工具）。当前为接口占位实现，业务逻辑由后续任务接入。
+ *
+ * @deprecated 请使用 {@link IpdTool#ipd_query} / {@link IpdTool#ipd_update}（内联工时）
  */
+@Deprecated
 @Component
 public class IpdDashboardTool {
 

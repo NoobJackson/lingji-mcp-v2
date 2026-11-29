@@ -15,7 +15,10 @@ import java.util.Map;
 
 /**
  * IPD 项目管理工具集（6 个 MCP 工具），委托 {@link IpdProjectService} 完成下游调用。
+ *
+ * @deprecated 请使用 {@link IpdTool#ipd_query} / {@link IpdTool#ipd_create} / {@link IpdTool#ipd_update} / {@link IpdTool#ipd_delete}
  */
+@Deprecated
 @Component
 public class IpdProjectTool {
 

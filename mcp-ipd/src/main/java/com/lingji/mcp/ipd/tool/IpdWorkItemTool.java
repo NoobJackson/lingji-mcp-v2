@@ -17,7 +17,10 @@ import java.util.Map;
 
 /**
  * IPD 工作项管理工具集（5 个 MCP 工具）。当前为接口占位实现，业务逻辑由后续任务接入。
+ *
+ * @deprecated 请使用 {@link IpdTool#ipd_query} / {@link IpdTool#ipd_create} / {@link IpdTool#ipd_update} / {@link IpdTool#ipd_delete}
  */
+@Deprecated
 @Component
 public class IpdWorkItemTool {
 
