@@ -1,0 +1,11 @@
+# 本地 SDP 开发环境：通过 portal-tiangong.tools.cmic.online NGINX 代理访问下游服务
+access:
+  custom:
+    base-url: https://portal-tiangong.tools.cmic.online
+    path-prefix: /custom-service/api/custom/openapi/customDesk
+  codearts:
+    base-url: https://portal-tiangong.tools.cmic.online
+    path-prefix: /api
+  codebuild:
+    base-url: https://portal-tiangong.tools.cmic.online
+    path-prefix: /api

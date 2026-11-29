@@ -17,6 +17,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 
 import java.util.Map;
 
@@ -49,6 +50,11 @@ public class IpdAccessClient {
     @Autowired
     public IpdAccessClient(IpdServiceConfig config) {
         this.restTemplate = new RestTemplate();
+        // 设置超时防止下游不可用时无限等待
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(5000);
+        factory.setReadTimeout(30000);
+        this.restTemplate.setRequestFactory(factory);
         this.config = config;
     }
 
@@ -59,26 +65,26 @@ public class IpdAccessClient {
 
     // ── custom access service ──
     public Map<String, Object> customGet(String path, McpRequestContext ctx) {
-        return exchange(config.getCustomBaseUrl(), path, HttpMethod.GET, null, ctx);
+        return exchange(config.getCustom().getBaseUrl(), config.getCustom().getPathPrefix() + path, HttpMethod.GET, null, ctx);
     }
     public Map<String, Object> customPost(String path, Object body, McpRequestContext ctx) {
-        return exchange(config.getCustomBaseUrl(), path, HttpMethod.POST, body, ctx);
+        return exchange(config.getCustom().getBaseUrl(), config.getCustom().getPathPrefix() + path, HttpMethod.POST, body, ctx);
     }
 
     // ── codearts access service ──
     public Map<String, Object> codeartsGet(String path, McpRequestContext ctx) {
-        return exchange(config.getCodeartsBaseUrl(), path, HttpMethod.GET, null, ctx);
+        return exchange(config.getCodearts().getBaseUrl(), config.getCodearts().getPathPrefix() + path, HttpMethod.GET, null, ctx);
     }
     public Map<String, Object> codeartsPost(String path, Object body, McpRequestContext ctx) {
-        return exchange(config.getCodeartsBaseUrl(), path, HttpMethod.POST, body, ctx);
+        return exchange(config.getCodearts().getBaseUrl(), config.getCodearts().getPathPrefix() + path, HttpMethod.POST, body, ctx);
     }
 
     // ── codebuild access service ──
     public Map<String, Object> codebuildGet(String path, McpRequestContext ctx) {
-        return exchange(config.getCodebuildBaseUrl(), path, HttpMethod.GET, null, ctx);
+        return exchange(config.getCodebuild().getBaseUrl(), config.getCodebuild().getPathPrefix() + path, HttpMethod.GET, null, ctx);
     }
     public Map<String, Object> codebuildPost(String path, Object body, McpRequestContext ctx) {
-        return exchange(config.getCodebuildBaseUrl(), path, HttpMethod.POST, body, ctx);
+        return exchange(config.getCodebuild().getBaseUrl(), config.getCodebuild().getPathPrefix() + path, HttpMethod.POST, body, ctx);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -108,7 +114,7 @@ public class IpdAccessClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         if (ctx != null) {
             if (ctx.token() != null) {
-                headers.set("Authorization", "Bearer " + ctx.token());
+                headers.set("token", ctx.token());
             }
             if (ctx.userId() != null) {
                 headers.set("X-User-Id", ctx.userId());

@@ -13,14 +13,18 @@ spring:
         streamable-http:
           mcp-endpoint: /mcp
 
-# 下游 Access Service 地址（测试环境，K8s 集群内直连或 SDP 代理 IP）
+# 默认：测试/生产集群 K8s 内网直连
+# 本地 SDP 开发时使用 application-local.yml 覆盖
 access:
   custom:
     base-url: http://custom-access-service-tg:11086
+    path-prefix:
   codearts:
     base-url: http://codearts-access-service-tg:11056
+    path-prefix:
   codebuild:
     base-url: http://codebuild-access-service-tg:11059
+    path-prefix:
 
 logging:
   level:

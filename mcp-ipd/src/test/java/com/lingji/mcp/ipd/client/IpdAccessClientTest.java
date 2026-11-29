@@ -50,7 +50,7 @@ class IpdAccessClientTest {
     void shouldSendHeadersAndReturnBodyOnCodeartsGet() {
         server.expect(requestTo(BASE + "/project/field/status?projectId=1"))
                 .andExpect(method(HttpMethod.GET))
-                .andExpect(header("Authorization", "Bearer token-abc"))
+                .andExpect(header("token", "token-abc"))
                 .andExpect(header("X-User-Id", "user-1"))
                 .andRespond(withSuccess("{\"code\":0,\"data\":{}}", APPLICATION_JSON));
 
@@ -84,7 +84,7 @@ class IpdAccessClientTest {
     void shouldTolerateMissingOptionalContextFields() {
         McpRequestContext bare = McpRequestContext.builder().token("t").build();
         server.expect(requestTo(BASE + "/getGroup"))
-                .andExpect(header("Authorization", "Bearer t"))
+                .andExpect(header("token", "t"))
                 .andRespond(withSuccess("{}", APPLICATION_JSON));
 
         Map<String, Object> result = client.customPost("/getGroup", null, bare);

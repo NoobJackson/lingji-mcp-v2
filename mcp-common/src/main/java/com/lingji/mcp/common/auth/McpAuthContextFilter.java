@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -66,8 +67,14 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
                 .filter(s -> !s.isBlank())
                 .orElse(UUID.randomUUID().toString());
 
+        // 从 JWT payload 中提取 userId（Base64 解码，不验签）
+        String userId = request.getHeader(USER_ID_HEADER);
+        if (userId == null) {
+            userId = extractUserIdFromJwt(token);
+        }
+
         McpRequestContext ctx = McpRequestContext.builder()
-                .userId(request.getHeader(USER_ID_HEADER))
+                .userId(userId)
                 .tenantId(request.getHeader(TENANT_ID_HEADER))
                 .token(token)
                 .traceId(traceId)
@@ -83,6 +90,31 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } finally {
             CTX_HOLDER.remove();
+        }
+    }
+
+    /**
+     * 从 JWT token 的 payload 中提取 userId（Base64url 解码，不验签）。
+     */
+    private static String extractUserIdFromJwt(String token) {
+        try {
+            String[] parts = token.split("\\.");
+            if (parts.length < 2) return null;
+            byte[] decoded = Base64.getUrlDecoder().decode(parts[1]);
+            String payload = new String(decoded, java.nio.charset.StandardCharsets.UTF_8);
+            // 简单解析 JSON 中的 userId 字段
+            int idx = payload.indexOf("\"userId\"");
+            if (idx < 0) return null;
+            int colon = payload.indexOf(':', idx);
+            if (colon < 0) return null;
+            int start = payload.indexOf('"', colon);
+            if (start < 0) return null;
+            int end = payload.indexOf('"', start + 1);
+            if (end < 0) return null;
+            return payload.substring(start + 1, end);
+        } catch (Exception e) {
+            log.debug("Failed to extract userId from JWT: {}", e.getMessage());
+            return null;
         }
     }
 }
