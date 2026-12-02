@@ -1,0 +1,6 @@
+cases:
+  - id: project_list
+    prompt: 我看下现在有哪些项目
+    max_turns: 4
+    expect:
+      no_error: true

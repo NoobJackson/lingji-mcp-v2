@@ -1,0 +1,53 @@
+# TDD 用例 — 畿智智能体发现数据，纯自然语言（与新服务完全无关）
+
+cases:
+- id: global_priority
+  prompt: 工作项的优先级有哪些可选？
+  max_turns: 6
+  expect:
+    no_error: true
+- id: global_projects
+  prompt: 我看下现在有哪些项目，列几个就行
+  max_turns: 4
+  expect:
+    no_error: true
+- id: project_detail
+  prompt: 帮我查一下 同步开发域 这个项目的详细信息
+  max_turns: 6
+  expect:
+    no_error: true
+- id: project_members
+  prompt: 同步开发域 有哪些成员？
+  max_turns: 6
+  expect:
+    no_error: true
+- id: project_iterations
+  prompt: 同步开发域 有哪些迭代？
+  max_turns: 6
+  expect:
+    no_error: true
+- id: project_workitems
+  prompt: 看看 同步开发域 有哪些工作项？前几个就行
+  max_turns: 6
+  expect:
+    no_error: true
+- id: project_bug_status
+  prompt: 同步开发域 项目的 Bug 可以选哪些状态？
+  max_turns: 6
+  expect:
+    no_error: true
+- id: project_workitem_types
+  prompt: 同步开发域 项目支持哪些工作项类型？
+  max_turns: 6
+  expect:
+    no_error: true
+- id: cross_compare
+  prompt: 对比一下 同步开发域 和 已同步的情况下删除，哪个项目成员更多？
+  max_turns: 8
+  expect:
+    no_error: true
+- id: fuzzy_which_project
+  prompt: 帮我看看最近有哪些 Bug 还没解决
+  max_turns: 4
+  expect:
+    no_error: true
