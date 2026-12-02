@@ -18,5 +18,8 @@ public record DescribePayload(
         String aspect,
 
         @JsonPropertyDescription("aspect=org|assignableUsers 时用于搜索过滤")
-        String keyword
+        String keyword,
+
+        @JsonPropertyDescription("aspect=status 时可选: 状态类别，默认 Bug")
+        String categories
 ) {}

@@ -44,14 +44,18 @@ public class IpdQueryService {
     // ── scope=project ──
     private Map<String, Object> queryProject(QueryPayload p, McpRequestContext ctx) {
         if (p.projectId() == null || p.projectId().isBlank()) {
-            // 项目列表
+            // 项目列表：走 codearts query-with-plans（codebuild getProjectList 需要额外 IAM 凭证，本地链路不通）
             int ps = p.pageSize() != null ? p.pageSize() : 20;
             int pn = p.pageNum() != null ? p.pageNum() : 1;
-            String path = "/v1/domain/project/getProjectList?pageSize=" + ps + "&pageNo=" + pn;
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("pageNum", pn);
+            body.put("pageSize", ps);
+            body.put("offset", (pn - 1) * ps);
+            body.put("limit", ps);
             if (p.keyword() != null && !p.keyword().isBlank()) {
-                path += "&search=" + urlEncode(p.keyword());
+                body.put("search", p.keyword());
             }
-            return client.codebuildGet(path, ctx);
+            return client.codeartsPost("/project/info/list/query-with-plans", body, ctx);
         } else {
             // 项目详情
             Map<String, Object> body = new LinkedHashMap<>();

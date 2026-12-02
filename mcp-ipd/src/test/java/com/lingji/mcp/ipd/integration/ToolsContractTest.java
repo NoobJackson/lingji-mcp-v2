@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -45,13 +44,6 @@ class ToolsContractTest {
     private static final List<String> FORBIDDEN_SCHEMA_KEYS =
             List.of("ctx", "userToken", "token", "userid");
 
-    /** camelCase 命名：小写字母开头，仅含字母与数字。 */
-    private static final Pattern CAMEL_CASE = Pattern.compile("^[a-z][a-zA-Z0-9]*$");
-
-    /** 允许的动词前缀。 */
-    private static final List<String> VERB_PREFIXES =
-            List.of("list", "get", "create", "update", "delete", "add", "remove");
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -70,7 +62,7 @@ class ToolsContractTest {
                         .content(TOOLS_LIST_REQUEST))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.jsonrpc").value("2.0"))
-                .andExpect(jsonPath("$.result.tools", hasSize(22)))
+                .andExpect(jsonPath("$.result.tools", hasSize(6)))
                 .andReturn();
 
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsByteArray());
@@ -78,18 +70,16 @@ class ToolsContractTest {
     }
 
     @Test
-    void shouldReturn22Tools() {
-        assertThat(tools).hasSize(22);
+    void shouldReturn6Tools() {
+        assertThat(tools).hasSize(6);
     }
 
     @Test
     void shouldHaveValidCamelCaseNames() {
         List<String> names = toolNames();
-        assertThat(names).hasSize(22);
-        assertThat(names).allSatisfy(name -> {
-            assertThat(name).matches(CAMEL_CASE);
-            assertThat(VERB_PREFIXES).anyMatch(name::startsWith);
-        });
+        assertThat(names).hasSize(6);
+        // 统一工具命名：ipd_ 前缀 + 小写动词（query/create/update/manageMembers/delete/describe）
+        assertThat(names).allSatisfy(name -> assertThat(name).matches("^ipd_[a-z][a-zA-Z0-9]*$"));
     }
 
     @Test

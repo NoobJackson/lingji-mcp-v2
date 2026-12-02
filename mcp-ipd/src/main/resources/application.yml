@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: mcp-ipd
+  # IpdContextEnricher 自建 HikariCP 连接池（mcp.context.db.*），
+  # 不使用 Spring Boot 自动装配的 DataSource，排除以避免无 spring.datasource 配置时启动失败
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
   ai:
     mcp:
       server:

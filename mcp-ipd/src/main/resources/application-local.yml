@@ -1,5 +1,5 @@
 # 本地 SDP 开发环境：通过 portal-tiangong.tools.cmic.online NGINX 代理访问下游服务
-# 临时测试路由统一收敛在 /mcp-ipd-test/ 下，测试完成后整段删除
+# 本 profile 可长期保留；上线前需清理的是 NGINX 侧 /mcp-ipd-test/ 临时路由段（见 AGENTS.md profile 说明）
 access:
   custom:
     base-url: https://portal-tiangong.tools.cmic.online
