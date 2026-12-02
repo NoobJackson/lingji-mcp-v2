@@ -122,4 +122,5 @@ FAIL  query-workitems        turns=2 tools=ipd_describe,ipd_query
 
 - 写操作用例默认跳过，避免污染测试数据；
 - 当前 MCP schema 是 `payload` 包装，用例断言用递归包含，不强制层级；
-- 需要真实平台 JWT，过期后重新设置 `MCP_TOKEN`。
+- 需要真实平台 JWT，过期后重新设置 `MCP_TOKEN`；
+- `no_error` 会检查 MCP 层 `isError` + 业务体 `code` + `data.header.status`（`business_error()`），下游业务错误会被判 FAIL。

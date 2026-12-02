@@ -1,5 +1,13 @@
 # 本地 SDP 开发环境：通过 portal-tiangong.tools.cmic.online NGINX 代理访问下游服务
 # 本 profile 可长期保留；上线前需清理的是 NGINX 侧 /mcp-ipd-test/ 临时路由段（见 AGENTS.md profile 说明）
+# 上下文补全数据源：老工程测试库（仅本地开发用；生产走配置中心注入，不使用本配置）
+mcp:
+  context:
+    db:
+      url: jdbc:mysql://10.19.154.203:11016/tiangong_db?useSSL=false
+      username: tools
+      password: qCWNy2QNVpCh_tool
+      pool-size: 5
 access:
   custom:
     base-url: https://portal-tiangong.tools.cmic.online

@@ -41,12 +41,12 @@ ssh -i $k jack@192.168.115.128 $remote
 
 ```powershell
 # 1. 先 install（见上），否则 spring-boot:run -pl mcp-ipd 解析不到 mcp-common
-# 2. 后台启动（local profile + DB 上下文补全，凭据用环境变量注入，不落盘）
-ssh -i $k jack@192.168.115.128 'pushd "\\vmware-host\Shared Folders\repo\aicoding\lingji-mcp-v2" && set JAVA_HOME=C:\tools\jdk-17&& set "MCP_CONTEXT_DB_URL=jdbc:mysql://10.19.154.203:11016/tiangong_db?useSSL=false" && set MCP_CONTEXT_DB_USERNAME=<user>&& set MCP_CONTEXT_DB_PASSWORD=<pwd>&& C:\tools\maven\bin\mvn.cmd -B -Dmaven.repo.local=C:\tools\m2 spring-boot:run -pl mcp-ipd -Dspring-boot.run.profiles=local > C:\tools\app.log 2>&1'
+# 2. 后台启动（local profile 自带 DB 上下文补全配置，见 application-local.yml）
+ssh -i $k jack@192.168.115.128 'pushd "\\vmware-host\Shared Folders\repo\aicoding\lingji-mcp-v2" && set JAVA_HOME=C:\tools\jdk-17&& C:\tools\maven\bin\mvn.cmd -B -Dmaven.repo.local=C:\tools\m2 spring-boot:run -pl mcp-ipd -Dspring-boot.run.profiles=local > C:\tools\app.log 2>&1'
 # 3. 验证 /mcp（在 VM 内 curl）
 ```
 
-**DB 上下文补全**（`IpdContextEnricher`）：连测试库 `tiangong_db` 查 `t_user`/`t_tenant`/`eff_tenant_info`，自动补全 `appStageTenantId`/`codeartsUserId`/`iamTokenUser`——这些值手工猜是错的（试过 `72c7062c...` 报 3001004），必须走 DB。启动成功标志：日志出现 `[MCP-CTX] 用户上下文补全已启用`；未配置 `MCP_CONTEXT_DB_URL` 时自动关闭，不影响单测。
+**DB 上下文补全**（`IpdContextEnricher`）：连测试库 `tiangong_db` 查 `t_user`/`t_tenant`/`eff_tenant_info`，自动补全 `appStageTenantId`/`codeartsUserId`/`iamTokenUser`——这些值手工猜是错的（试过 `72c7062c...` 报 3001004），必须走 DB。凭据已配在 `application-local.yml`（测试库，仅本地开发用）。启动成功标志：日志出现 `[MCP-CTX] 用户上下文补全已启用`；未配置时自动关闭，不影响单测。
 
 **项目列表走 codearts `query-with-plans`**（`IpdQueryService`），不走 codebuild `getProjectList`——后者需要额外 IAM 凭证（华为云 APIGW 的 `x-auth-token`/`X-Subject-Token`），本地经门户代理的链路拿不到，会报 `APIGW.0301`。旧工程能直连是因为部署在集群内。
 
@@ -67,7 +67,7 @@ ssh -i $k jack@192.168.115.128 'pushd "\\vmware-host\Shared Folders\repo\aicodin
 ```
 
 - token 在 `llm-eval\.env` 的 `MCP_TOKEN`（同时用于 LLM 网关与畿智智能体），**平台 JWT 有效期约 6 小时**，过期报「网关鉴权失败: token无效」，从门户重新取后更新 `.env`（该文件已 gitignore，不入库）
-- ⚠️ **已知断言盲区**：`no_error` 只检查 MCP 层 `isError`，下游业务错误（401 等）会被包成 `code=0` 的成功响应藏在 `data.header.status` 里，eval 仍显示 PASS——判断成功要看 `header.status=200`，不能只看 eval 结果
+- ✅ 断言盲区已修复（c17c350）：`no_error` 除了 MCP 层 `isError`，还会检查业务体 `code != 0` 和 `data.header.status != 200`（`run.py` 的 `business_error()`）；下游业务错误不再误报 PASS
 - 旧智能体与新服务查项目数可能不同（171 vs 248），因调用接口不同（旧 getProjectList vs 新 query-with-plans），统计口径未对齐
 
 ## profile 说明
@@ -87,7 +87,7 @@ ssh -i $k jack@192.168.115.128 'pushd "\\vmware-host\Shared Folders\repo\aicodin
 
 ## 测试环境注意事项
 
-- `llm-eval/` 的 token 从 `.env` 读取（`MCP_TOKEN`/`LLM_TOKEN`），**任何 token/密钥不得硬编码进源码或提交入库**；DB 凭据同样只在 VM 启动进程时用环境变量注入
+- `llm-eval/` 的 token 从 `.env` 读取（`MCP_TOKEN`/`LLM_TOKEN`），**平台 JWT 不得入库**；测试库凭据已在 `application-local.yml`（团队内部约定可入库，生产凭据仍走配置中心）
 - NGINX `/mcp-ipd-test/` 是临时测试路由（运维配置），上线前删除该段并 reload
 - VM 公网访问时断时续，Maven 下载依赖失败先重测连通性再重试
 
