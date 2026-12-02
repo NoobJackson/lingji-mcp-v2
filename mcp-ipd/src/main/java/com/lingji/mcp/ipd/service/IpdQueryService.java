@@ -64,22 +64,29 @@ public class IpdQueryService {
     // ── scope=workitem ──
     private Map<String, Object> queryWorkItem(QueryPayload p, McpRequestContext ctx) {
         if (p.workItemId() != null && !p.workItemId().isBlank()) {
-            // 单条详情: 先查列表获取 category，再调 detail
-            String listPath = "/project/issue/list?projectId=" + urlEncode(p.projectId()) + "&issueType=";
-            Map<String, Object> listResult = client.codeartsGet(listPath, ctx);
-            // 从列表结果中解析 category (简化处理：传空 category 给下游)
-            String detailPath = "/project/issue/detail"
+            // 单条详情：旧工程 workItem 详情走 /project/issue/details，需要 issueType
+            String issueType = (p.filters() != null && p.filters().containsKey("workItemType"))
+                    ? p.filters().get("workItemType") : "";
+            String detailPath = "/project/issue/details"
                     + "?projectId=" + urlEncode(p.projectId())
                     + "&issueId=" + urlEncode(p.workItemId())
-                    + "&category=";
+                    + "&issueType=" + urlEncode(issueType);
             return client.codeartsGet(detailPath, ctx);
         } else {
-            // 分页列表
+            // 分页列表：旧工程使用 POST，body 里带 page 对象
             String issueType = (p.filters() != null && p.filters().containsKey("workItemType"))
                     ? p.filters().get("workItemType") : "";
             String path = "/project/issue/list?projectId=" + urlEncode(p.projectId())
                     + "&issueType=" + urlEncode(issueType);
-            return client.codeartsGet(path, ctx);
+            if (p.view() != null && !p.view().isBlank()) {
+                path += "&view=" + urlEncode(p.view());
+            }
+            Map<String, Object> page = new LinkedHashMap<>();
+            page.put("pageNo", p.pageNum());
+            page.put("pageSize", p.pageSize());
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("page", page);
+            return client.codeartsPost(path, body, ctx);
         }
     }
 

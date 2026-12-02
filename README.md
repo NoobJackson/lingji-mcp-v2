@@ -11,7 +11,7 @@ MCP 工具自解释：任何 LLM 只看 `tools/list` 返回的 `name + descripti
 | 服务 | 端口 | 状态 |
 |------|------|------|
 | mcp-common | — | 共享库（context/auth/response） |
-| mcp-ipd | 8082 | 22 工具，11 已接线（project/member） |
+| mcp-ipd | 8082 | 6 工具（ipd_query/create/update/manageMembers/delete/describe） |
 
 后续按需拆分：mcp-code / mcp-build / mcp-wiki。
 
@@ -20,7 +20,13 @@ MCP 工具自解释：任何 LLM 只看 `tools/list` 返回的 `name + descripti
 ```bash
 mvn clean compile
 mvn spring-boot:run -pl mcp-ipd
+# 本地 SDP 开发：
+mvn spring-boot:run -pl mcp-ipd -Dspring-boot.run.profiles=local
 ```
+
+## LLM 级测试
+
+参见 [`llm-eval/README.md`](llm-eval/README.md)。
 
 ## 技术栈
 

@@ -1,11 +1,12 @@
 # 本地 SDP 开发环境：通过 portal-tiangong.tools.cmic.online NGINX 代理访问下游服务
+# 临时测试路由统一收敛在 /mcp-ipd-test/ 下，测试完成后整段删除
 access:
   custom:
     base-url: https://portal-tiangong.tools.cmic.online
-    path-prefix: /custom-service/api/custom/openapi/customDesk
+    path-prefix: /mcp-ipd-test/custom
   codearts:
     base-url: https://portal-tiangong.tools.cmic.online
-    path-prefix: /api
+    path-prefix: /mcp-ipd-test/codearts
   codebuild:
     base-url: https://portal-tiangong.tools.cmic.online
-    path-prefix: /api
+    path-prefix: /mcp-ipd-test/codebuild

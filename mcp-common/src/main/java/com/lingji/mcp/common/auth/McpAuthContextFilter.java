@@ -47,6 +47,24 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
         return CTX_HOLDER.get();
     }
 
+    /**
+     * 供下游服务在完成用户/租户信息补全后，替换当前线程绑定的上下文。
+     */
+    public static void setCurrentContext(McpRequestContext ctx) {
+        if (ctx == null) {
+            CTX_HOLDER.remove();
+        } else {
+            CTX_HOLDER.set(ctx);
+        }
+    }
+
+    /**
+     * 清理当前线程绑定的上下文。
+     */
+    public static void clearCurrentContext() {
+        CTX_HOLDER.remove();
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -72,10 +90,12 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
         if (userId == null) {
             userId = extractUserIdFromJwt(token);
         }
+        String tenantCode = extractTenantCodeFromJwt(token);
 
         McpRequestContext ctx = McpRequestContext.builder()
                 .userId(userId)
                 .tenantId(request.getHeader(TENANT_ID_HEADER))
+                .tenantCode(tenantCode)
                 .token(token)
                 .traceId(traceId)
                 .build();
@@ -97,13 +117,23 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
      * 从 JWT token 的 payload 中提取 userId（Base64url 解码，不验签）。
      */
     private static String extractUserIdFromJwt(String token) {
+        return extractStringClaim(token, "userId");
+    }
+
+    /**
+     * 从 JWT token 的 payload 中提取 tenantCode（Base64url 解码，不验签）。
+     */
+    private static String extractTenantCodeFromJwt(String token) {
+        return extractStringClaim(token, "tenantCode");
+    }
+
+    private static String extractStringClaim(String token, String claimName) {
         try {
             String[] parts = token.split("\\.");
             if (parts.length < 2) return null;
             byte[] decoded = Base64.getUrlDecoder().decode(parts[1]);
             String payload = new String(decoded, java.nio.charset.StandardCharsets.UTF_8);
-            // 简单解析 JSON 中的 userId 字段
-            int idx = payload.indexOf("\"userId\"");
+            int idx = payload.indexOf("\"" + claimName + "\"");
             if (idx < 0) return null;
             int colon = payload.indexOf(':', idx);
             if (colon < 0) return null;
@@ -113,7 +143,7 @@ public class McpAuthContextFilter extends OncePerRequestFilter {
             if (end < 0) return null;
             return payload.substring(start + 1, end);
         } catch (Exception e) {
-            log.debug("Failed to extract userId from JWT: {}", e.getMessage());
+            log.debug("Failed to extract {} from JWT: {}", claimName, e.getMessage());
             return null;
         }
     }

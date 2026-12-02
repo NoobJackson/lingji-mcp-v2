@@ -13,6 +13,9 @@ public record McpRequestContext(
         String userId,
         String tenantId,
         String tenantCode,
+        String appStageTenantId,
+        String codeartsUserId,
+        String iamTokenUser,
         String token,
         String traceId
 ) {

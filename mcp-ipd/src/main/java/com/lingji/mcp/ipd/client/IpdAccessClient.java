@@ -115,12 +115,22 @@ public class IpdAccessClient {
         if (ctx != null) {
             if (ctx.token() != null) {
                 headers.set("token", ctx.token());
+                headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + ctx.token());
             }
             if (ctx.userId() != null) {
                 headers.set("X-User-Id", ctx.userId());
+                headers.set("userid", ctx.userId());
+                headers.set("X-Operator", ctx.userId());
             }
             if (ctx.tenantId() != null) {
                 headers.set("X-Tenant-Id", ctx.tenantId());
+            }
+            if (ctx.tenantCode() != null) {
+                headers.set("tenantcode", ctx.tenantCode());
+            }
+            if (ctx.appStageTenantId() != null) {
+                headers.set("appstagetenantid", ctx.appStageTenantId());
+                headers.set("appStageTenantId", ctx.appStageTenantId());
             }
             if (ctx.traceId() != null) {
                 headers.set("X-Trace-Id", ctx.traceId());

@@ -47,7 +47,10 @@ public class IpdDescribeService {
 
     // ── aspect=status ──
     private Map<String, Object> describeStatus(DescribePayload p, McpRequestContext ctx) {
-        String path = "/project/field/status?projectId=" + urlEncode(p.projectId()) + "&categories=";
+        String categories = (p.categories() == null || p.categories().isBlank())
+                ? "Bug" : p.categories();
+        String path = "/project/field/status?projectId=" + urlEncode(p.projectId())
+                + "&categories=" + urlEncode(categories);
         return client.codeartsGet(path, ctx);
     }
 
@@ -85,13 +88,16 @@ public class IpdDescribeService {
 
     // ── aspect=iterations ──
     private Map<String, Object> describeIterations(DescribePayload p, McpRequestContext ctx) {
-        String path = "/project/plans/list?projectId=" + urlEncode(p.projectId());
+        String path = "/project/plans/list?projectId=" + urlEncode(p.projectId())
+                + "&keyWord=&updatedTimeInterval=";
         return Map.of("iterations", client.codeartsGet(path, ctx));
     }
 
     // ── aspect=org ──
     private Map<String, Object> describeOrg(DescribePayload p, McpRequestContext ctx) {
         Map<String, Object> body = new LinkedHashMap<>();
+        body.put("page", 1);
+        body.put("pageSize", 100);
         if (p.keyword() != null && !p.keyword().isBlank()) {
             body.put("keyword", p.keyword());
         }
@@ -100,7 +106,12 @@ public class IpdDescribeService {
 
     // ── aspect=mappings ──
     private Map<String, Object> describeMappings(McpRequestContext ctx) {
-        return client.codeartsGet("/v1/domain/project/getProjectList?pageSize=100&pageNo=1", ctx);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("pageNum", 1);
+        body.put("pageSize", 100);
+        body.put("offset", 0);
+        body.put("limit", 100);
+        return client.codeartsPost("/project/info/list/query-with-plans", body, ctx);
     }
 
     // ── aspect=all ──
