@@ -3,9 +3,7 @@ package com.lingji.mcp.ipd.service;
 import com.lingji.mcp.common.auth.McpAuthContextFilter;
 import com.lingji.mcp.common.exception.McpBusinessException;
 import com.lingji.mcp.ipd.client.IpdAccessClient;
-import com.lingji.mcp.ipd.tool.payload.member.MemberAddPayload;
-import com.lingji.mcp.ipd.tool.payload.member.MemberEntry;
-import com.lingji.mcp.ipd.tool.payload.project.ProjectIdPayload;
+import com.lingji.mcp.ipd.tool.payload.v2.ManageMembersPayload;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -26,10 +24,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 /**
- * IpdMemberService 单元测试：Mock {@link IpdAccessClient}。
+ * IpdMemberService 单元测试：Mock {@link IpdAccessClient}，覆盖 manageMembers 的
+ * serviceCode 解析与逐条成员操作。
  */
 @ExtendWith(MockitoExtension.class)
 class IpdMemberServiceTest {
@@ -56,70 +56,62 @@ class IpdMemberServiceTest {
         return result;
     }
 
-    @Test
-    void shouldListProjectMembersByProjectId() {
-        when(client.codeartsGet(anyString(), any())).thenReturn(Map.of("users", List.of()));
-
-        var result = withRequestContext(() ->
-                service.listProjectMembers(new ProjectIdPayload("proj-1")));
-
-        assertThat(result.code()).isEqualTo(0);
-        verify(client).codeartsGet(eq("/projectAPI/queryProjectUsers?projectId=proj-1"), any());
+    private static Map<String, Object> mappingsResponse(Object... projects) {
+        return Map.of("data", Map.of("projects", List.of(projects)));
     }
 
     @Test
-    void shouldPostCamelCaseBodyWhenAddMembers() {
+    void shouldResolveServiceCodeFromMappingsAndAddMember() {
+        when(client.codeartsPost(eq("/project/info/list/query-with-plans"), any(), any()))
+                .thenReturn(mappingsResponse(
+                        Map.of("projectId", 478, "serviceCode", "sg-478"),
+                        Map.of("projectId", 479, "serviceCode", "sg-479")));
         when(client.customPost(anyString(), any(), any())).thenReturn(Map.of());
 
-        withRequestContext(() -> service.addProjectMembers(
-                new MemberAddPayload("proj-1", List.of(new MemberEntry("u-1", "member")))));
+        var result = withRequestContext(() -> service.manageMembers(new ManageMembersPayload(
+                "478", List.of(new ManageMembersPayload.MemberEntry("u-1", "owner")), null, null, "测试")));
+
+        assertThat(result.code()).isEqualTo(0);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.forClass(Map.class);
         verify(client).customPost(eq("/addMember"), body.capture(), any());
         assertThat(body.getValue())
-                .containsEntry("projectId", "proj-1")
-                .containsKey("members");
+                .containsEntry("serviceCode", "sg-478")
+                .containsEntry("userId", "u-1");
     }
 
     @Test
-    void shouldRemoveAndUpdateMembersViaDedicatedPaths() {
+    void shouldRemoveAndUpdateMembersWithResolvedServiceCode() {
+        when(client.codeartsPost(eq("/project/info/list/query-with-plans"), any(), any()))
+                .thenReturn(mappingsResponse(Map.of("projectId", 478, "serviceCode", "sg-478")));
         when(client.customPost(anyString(), any(), any())).thenReturn(Map.of());
 
-        withRequestContext(() -> service.removeProjectMembers(
-                new com.lingji.mcp.ipd.tool.payload.member.MemberRemovePayload("proj-1", List.of("u-1"))));
-        verify(client).customPost(eq("/deleteMember"), any(), any());
+        withRequestContext(() -> service.manageMembers(new ManageMembersPayload(
+                "478", null, List.of("u-2"), List.of(new ManageMembersPayload.MemberRoleEntry("u-3", "member")), "测试")));
 
-        withRequestContext(() -> service.updateProjectMembers(
-                new com.lingji.mcp.ipd.tool.payload.member.MemberUpdatePayload(
-                        "proj-1", List.of(new MemberEntry("u-1", "owner")))));
+        verify(client).customPost(eq("/deleteMember"), any(), any());
         verify(client).customPost(eq("/updateMember"), any(), any());
     }
 
     @Test
-    void shouldQueryOrgStructureWithPost() {
-        when(client.customPost(anyString(), any(), any())).thenReturn(Map.of("groups", List.of()));
+    void shouldRejectWhenProjectNotMapped() {
+        when(client.codeartsPost(eq("/project/info/list/query-with-plans"), any(), any()))
+                .thenReturn(mappingsResponse(Map.of("projectId", 479, "serviceCode", "sg-479")));
 
-        var result = withRequestContext(service::getOrgStructure);
-
-        assertThat(result.code()).isEqualTo(0);
-        verify(client).customPost(eq("/getGroup"), eq(Map.of()), any());
-    }
-
-    @Test
-    void shouldRejectEmptyMembersBeforeCallingDownstream() {
-        assertThatThrownBy(() -> withRequestContext(() ->
-                service.addProjectMembers(new MemberAddPayload("proj-1", List.of()))))
+        assertThatThrownBy(() -> withRequestContext(() -> service.manageMembers(new ManageMembersPayload(
+                "999", List.of(new ManageMembersPayload.MemberEntry("u-1", "member")), null, null, "测试"))))
                 .isInstanceOf(McpBusinessException.class)
-                .hasMessageContaining("参数校验失败")
-                .hasMessageContaining("members 不能为空");
-        verifyNoInteractions(client);
+                .hasMessageContaining("PROJECT_NOT_MAPPED");
+        verify(client).codeartsPost(eq("/project/info/list/query-with-plans"), any(), any());
+        verify(client, never()).customPost(anyString(), any(), any());
     }
 
     @Test
     void shouldRejectWhenNoRequestContext() {
         assertThat(McpAuthContextFilter.getCurrentContext()).isNull();
-        assertThatThrownBy(service::getOrgStructure)
+        assertThatThrownBy(() -> service.manageMembers(new ManageMembersPayload(
+                "478", List.of(new ManageMembersPayload.MemberEntry("u-1", "member")), null, null, "测试")))
                 .isInstanceOf(McpBusinessException.class)
                 .hasMessageContaining("未获取到请求上下文");
         verifyNoInteractions(client);

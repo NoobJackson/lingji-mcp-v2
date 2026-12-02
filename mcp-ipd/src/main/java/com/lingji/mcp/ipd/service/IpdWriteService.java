@@ -141,6 +141,14 @@ public class IpdWriteService {
                 confirmStore.remove(payload.confirmToken());
                 throw new McpBusinessException(400, "CONFIRM_EXPIRED: confirmToken 已过期");
             }
+            boolean permanent = payload.permanent() != null && payload.permanent();
+            if (!stored.scope().equals(payload.scope())
+                    || !stored.ids().equals(new HashSet<>(payload.ids()))
+                    || stored.permanent() != permanent) {
+                throw new McpBusinessException(400,
+                        "CONFIRM_MISMATCH: confirmToken 与本次 scope/ids/permanent 不一致，"
+                                + "请勿复用其他删除操作的确认码，请重新发起删除获取新的 confirmToken");
+            }
             // 执行删除
             return UnifiedMcpResponse.success(executeDelete(payload, ctx));
         }
@@ -148,7 +156,9 @@ public class IpdWriteService {
         // 首次调用 → 返回预览
         String token = UUID.randomUUID().toString().substring(0, 8);
         confirmStore.put(token, new ConfirmToken(
-                payload.scope(), new HashSet<>(payload.ids()), System.currentTimeMillis()));
+                payload.scope(), new HashSet<>(payload.ids()),
+                payload.permanent() != null && payload.permanent(),
+                System.currentTimeMillis()));
 
         Map<String, Object> preview = new LinkedHashMap<>();
         preview.put("confirmRequired", true);
@@ -196,5 +206,5 @@ public class IpdWriteService {
         return ctx;
     }
 
-    private record ConfirmToken(String scope, Set<String> ids, long createdAt) {}
+    private record ConfirmToken(String scope, Set<String> ids, boolean permanent, long createdAt) {}
 }

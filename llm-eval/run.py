@@ -138,6 +138,28 @@ def find_keys(obj: Any, keys: list[str]) -> bool:
     return False
 
 
+def business_error(result: Any) -> bool:
+    """下游业务错误会被包装成 MCP 层成功（isError=false, code=0），
+    真正的错误藏在业务体 code / data.header.status 里，这里显式检查。"""
+    try:
+        text = result["content"][0]["text"]
+        body = json.loads(text)
+    except Exception:
+        return False
+    if not isinstance(body, dict):
+        return False
+    code = body.get("code")
+    if isinstance(code, int) and code != 0:
+        return True
+    data = body.get("data")
+    if isinstance(data, dict):
+        header = data.get("header")
+        if isinstance(header, dict):
+            if str(header.get("status", "200")) != "200":
+                return True
+    return False
+
+
 def evaluate(result: Any, expect: dict[str, Any]) -> list[str]:
     failures: list[str] = []
     calls = result.tool_calls
@@ -161,8 +183,10 @@ def evaluate(result: Any, expect: dict[str, Any]) -> list[str]:
         if not any(find_keys(call["arguments"], has_keys) for call in calls):
             failures.append(f"args_has_keys: 没有调用包含 {has_keys}")
 
-    if expect.get("no_error") and any(call["is_error"] for call in calls):
-        failures.append("no_error: 存在 isError=true 的工具结果")
+    if expect.get("no_error"):
+        bad = sorted({c["tool"] for c in calls if c["is_error"] or business_error(c.get("result"))})
+        if bad:
+            failures.append(f"no_error: 工具返回错误（含业务错误）: {bad}")
 
     final_contains = expect.get("final_contains", [])
     answer = result.answer or ""

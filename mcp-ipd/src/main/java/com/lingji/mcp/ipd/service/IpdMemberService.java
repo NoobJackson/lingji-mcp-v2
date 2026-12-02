@@ -5,19 +5,13 @@ import com.lingji.mcp.common.context.McpRequestContext;
 import com.lingji.mcp.common.exception.McpBusinessException;
 import com.lingji.mcp.common.response.UnifiedMcpResponse;
 import com.lingji.mcp.ipd.client.IpdAccessClient;
-import com.lingji.mcp.ipd.tool.payload.member.MemberAddPayload;
-import com.lingji.mcp.ipd.tool.payload.member.MemberRemovePayload;
-import com.lingji.mcp.ipd.tool.payload.member.MemberUpdatePayload;
-import com.lingji.mcp.ipd.tool.payload.project.ProjectIdPayload;
 import com.lingji.mcp.ipd.tool.payload.v2.ManageMembersPayload;
 import org.springframework.stereotype.Service;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * IPD 项目成员服务：对应 IpdMemberTool 的 5 个工具，通过 {@link IpdAccessClient}
+ * IPD 项目成员服务：统一入口 {@link #manageMembers}，通过 {@link IpdAccessClient}
  * 调用下游 Access Service（路径与老工程 AdapterApiClient 保持一致）。
  */
 @Service
@@ -29,67 +23,13 @@ public class IpdMemberService {
         this.client = client;
     }
 
-    /**
-     * 查询项目成员列表：GET /projectAPI/queryProjectUsers?projectId=
-     */
-    public UnifiedMcpResponse<Map<String, Object>> listProjectMembers(ProjectIdPayload payload) {
-        PayloadValidator.validate(payload);
-        McpRequestContext ctx = currentContext();
-
-        String path = "/projectAPI/queryProjectUsers?projectId=" + urlEncode(payload.projectId());
-        return UnifiedMcpResponse.success(client.codeartsGet(path, ctx));
-    }
-
-    /**
-     * 添加项目成员：POST /addMember → custom access service
-     */
-    public UnifiedMcpResponse<Map<String, Object>> addProjectMembers(MemberAddPayload payload) {
-        PayloadValidator.validate(payload);
-        McpRequestContext ctx = currentContext();
-
-        Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.customPost("/addMember", body, ctx));
-    }
-
-    /**
-     * 移除项目成员：POST /deleteMember → custom access service
-     */
-    public UnifiedMcpResponse<Map<String, Object>> removeProjectMembers(MemberRemovePayload payload) {
-        PayloadValidator.validate(payload);
-        McpRequestContext ctx = currentContext();
-
-        Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.customPost("/deleteMember", body, ctx));
-    }
-
-    /**
-     * 更新项目成员角色：POST /updateMember → custom access service
-     */
-    public UnifiedMcpResponse<Map<String, Object>> updateProjectMembers(MemberUpdatePayload payload) {
-        PayloadValidator.validate(payload);
-        McpRequestContext ctx = currentContext();
-
-        Map<String, Object> body = IpdAccessClient.toCamelCaseMap(payload);
-        return UnifiedMcpResponse.success(client.customPost("/updateMember", body, ctx));
-    }
-
-    /**
-     * 查询组织架构：POST /getGroup → custom access service
-     */
-    public UnifiedMcpResponse<Map<String, Object>> getOrgStructure() {
-        McpRequestContext ctx = currentContext();
-
-        return UnifiedMcpResponse.success(client.customPost("/getGroup", new HashMap<>(), ctx));
-    }
-
     // ── ipd_manageMembers: 统一成员管理 ──
 
     public UnifiedMcpResponse<Map<String, Object>> manageMembers(ManageMembersPayload payload) {
         PayloadValidator.validate(payload);
         McpRequestContext ctx = currentContext();
 
-        // TODO: projectId → serviceCode 映射（调用 queryAppStageProjectMappings）
-        String serviceCode = payload.projectId();
+        String serviceCode = resolveServiceCode(payload.projectId(), ctx);
 
         Map<String, Object> results = new LinkedHashMap<>();
         List<Map<String, Object>> addResults = new ArrayList<>();
@@ -159,6 +99,47 @@ public class IpdMemberService {
         return UnifiedMcpResponse.success(response);
     }
 
+    /**
+     * projectId（AppStage 项目 ID）→ serviceCode：查 codearts 项目映射表。
+     * 映射不存在时抛出可操作的中文错误，指引用户先用 ipd_query 确认项目 ID。
+     */
+    private String resolveServiceCode(String projectId, McpRequestContext ctx) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("pageNum", 1);
+        body.put("pageSize", 100);
+        body.put("offset", 0);
+        body.put("limit", 100);
+        Map<String, Object> raw = client.codeartsPost("/project/info/list/query-with-plans", body, ctx);
+
+        for (Object entry : extractProjects(raw)) {
+            if (entry instanceof Map<?, ?> project
+                    && String.valueOf(project.get("projectId")).equals(projectId)) {
+                Object serviceCode = project.get("serviceCode");
+                if (serviceCode != null && !String.valueOf(serviceCode).isBlank()) {
+                    return String.valueOf(serviceCode);
+                }
+            }
+        }
+        throw new McpBusinessException(400,
+                "PROJECT_NOT_MAPPED: 项目 " + projectId + " 未找到 serviceCode 映射，"
+                        + "请先通过 ipd_query scope=project 确认项目 ID（AppStage 项目 ID）后重试");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> extractProjects(Map<String, Object> raw) {
+        if (raw == null) {
+            return List.of();
+        }
+        Object data = raw.get("data");
+        if (!(data instanceof Map<?, ?> dataMap)) {
+            return List.of();
+        }
+        Object inner = dataMap.get("data");
+        Map<?, ?> source = inner instanceof Map<?, ?> innerMap ? innerMap : dataMap;
+        Object projects = source.get("projects");
+        return projects instanceof List<?> list ? (List<Object>) list : List.of();
+    }
+
     private int roleToCode(String role) {
         if (role == null) return 0; // 默认 member
         return switch (role.toLowerCase()) {
@@ -175,9 +156,5 @@ public class IpdMemberService {
             throw new McpBusinessException(401, "未获取到请求上下文，缺少认证信息");
         }
         return ctx;
-    }
-
-    private static String urlEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }
